@@ -1,11 +1,11 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ExternalLink, MapPin, Layers, Home, Building2, Heart, Share2, Calendar, Phone, Mail } from 'lucide-react';
+import { X, ExternalLink, MapPin, Layers, Home, Building2, Heart, Share2, Calendar, ShieldCheck, Store } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { CardContent } from '@/components/ui/Card';
 import { ScrollArea } from '@/components/ui/ScrollArea';
-import { formatPrice, formatArea, formatPricePerMeter, getSourceColor, cn } from '@/lib/utils';
+import { formatPrice, formatArea, formatRooms, formatDateRu, getSourceColor, cn } from '@/lib/utils';
 import type { Apartment } from '@/types';
 import { useFavoritesStore } from '@/lib/stores';
 
@@ -14,6 +14,7 @@ const sourceIcons: Record<string, React.ComponentType<{ className?: string }>> =
   'M2.ru': Home,
   'Циан': Home,
   'ДомКлик': Layers,
+  'Авито': Store,
 };
 
 interface ApartmentModalProps {
@@ -54,8 +55,17 @@ export function ApartmentModal({ apartment, isOpen, onClose }: ApartmentModalPro
           <div className="relative aspect-[16/9] bg-gradient-to-br from-primary/10 to-primary/5 overflow-hidden">
             <div className="absolute inset-0 flex items-center justify-center">
               <SourceIcon className="text-primary/30 h-20 w-20" />
-
             </div>
+            {apartment.images && apartment.images.length > 0 && (
+              <img
+                src={apartment.images[0]}
+                alt={apartment.address}
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 h-full w-full object-cover"
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/25 pointer-events-none" />
 
             <div className="absolute top-4 left-4 right-4 flex items-start justify-between">
               <Badge className={cn('px-3 py-1.5', getSourceColor(apartment.source))}>
@@ -76,7 +86,7 @@ export function ApartmentModal({ apartment, isOpen, onClose }: ApartmentModalPro
               <div>
                 <Badge variant="secondary" className="px-3 py-1.5 text-base gap-2">
                   <Layers className="h-4 w-4" />
-                  {apartment.rooms}-комнатная квартира
+                  {apartment.rooms === 0 ? 'Квартира-студия' : `${apartment.rooms}-комнатная квартира`}
                 </Badge>
                 {apartment.district !== '—' && (
                   <Badge variant="outline" className="ml-2 mt-2 px-3 py-1.5 bg-white/90 dark:bg-slate-900/90 backdrop-blur">
@@ -99,7 +109,11 @@ export function ApartmentModal({ apartment, isOpen, onClose }: ApartmentModalPro
                   variant="ghost"
                   size="icon"
                   className="h-10 w-10 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur"
-                  onClick={(e) => { e.stopPropagation(); navigator.share?.({ title: apartment.address, url: apartment.url }); }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (navigator.share) navigator.share({ title: apartment.address, url: apartment.url }).catch(() => {});
+                    else navigator.clipboard?.writeText(apartment.url);
+                  }}
                   aria-label="Поделиться"
                 >
                   <Share2 className="h-5 w-5" />
@@ -125,8 +139,28 @@ export function ApartmentModal({ apartment, isOpen, onClose }: ApartmentModalPro
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <SpecItem icon={<Home className="h-5 w-5" />} label="Площадь" value={formatArea(apartment.area)} />
                 <SpecItem icon={<Layers className="h-5 w-5" />} label="Этаж" value={`${apartment.floor} / ${apartment.totalFloors}`} />
-                <SpecItem icon={<Building2 className="h-5 w-5" />} label="Комнат" value={`${apartment.rooms}`} />
+                <SpecItem icon={<Building2 className="h-5 w-5" />} label="Комнат" value={apartment.rooms === 0 ? 'Студия' : `${apartment.rooms}`} />
                 <SpecItem icon={<Calendar className="h-5 w-5" />} label="Источник" value={apartment.source} />
+                {(apartment.updatedAt || apartment.publishedAt) && (
+                  <SpecItem
+                    icon={<Calendar className="h-5 w-5" />}
+                    label={apartment.updatedAt ? 'Обновлено' : 'Опубликовано'}
+                    value={formatDateRu(apartment.updatedAt || apartment.publishedAt)}
+                  />
+                )}
+                {apartment.isOwner && (
+                  <SpecItem icon={<ShieldCheck className="h-5 w-5" />} label="Продавец" value="Собственник" />
+                )}
+              </div>
+
+              {/* Trust note */}
+              <div className="flex gap-3 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-900/50 text-sm">
+                <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
+                <p className="text-muted-foreground">
+                  <span className="font-medium text-foreground">Без звонков и спама.</span>{' '}
+                  Мы не просим телефон, не звоним и не передаём данные. Контакты и сделка — только на сайте источника.
+                  Не переводите предоплату до личного просмотра квартиры и проверки документов.
+                </p>
               </div>
 
               {/* Description */}

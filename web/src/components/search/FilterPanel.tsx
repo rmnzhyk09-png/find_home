@@ -133,7 +133,7 @@ export function FilterPanel({
               <div>
                 <label className="block text-sm font-medium mb-2">Комнат</label>
                 <div className="flex flex-wrap gap-2">
-                  {[1, 2, 3, 4, 5].map(rooms => (
+                  {[0, 1, 2, 3, 4, 5].map(rooms => (
                     <button
                       key={rooms}
                       onClick={() => updateFilter('rooms', filters.rooms === rooms ? null : rooms)}
@@ -144,7 +144,7 @@ export function FilterPanel({
                           : 'bg-muted hover:bg-muted-foreground/10'
                       )}
                     >
-                      {rooms}-к
+                      {rooms === 0 ? 'Студия' : `${rooms}-к`}
                     </button>
                   ))}
                   <button

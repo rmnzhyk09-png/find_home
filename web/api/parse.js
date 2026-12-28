@@ -17,9 +17,13 @@ module.exports = async function handler(req, res) {
 
   const url = new URL(req.url, "http://localhost");
   const city = (url.searchParams.get("city") || "novosibirsk").replace(/[^a-z-]/g, "");
-  const rooms = parseInt(url.searchParams.get("rooms") || "") || null;
-  const minPrice = parseInt(url.searchParams.get("minPrice") || "") || null;
-  const maxPrice = parseInt(url.searchParams.get("maxPrice") || "") || null;
+  const toInt = (v) => {
+    const n = parseInt(v || "", 10);
+    return Number.isFinite(n) ? n : null;
+  };
+  const rooms = toInt(url.searchParams.get("rooms"));
+  const minPrice = toInt(url.searchParams.get("minPrice")) || null;
+  const maxPrice = toInt(url.searchParams.get("maxPrice")) || null;
 
   const key = "parse:" + JSON.stringify({ city, rooms, minPrice, maxPrice });
   const hit = cacheGet(key);

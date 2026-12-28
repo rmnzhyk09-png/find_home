@@ -43,13 +43,14 @@ function Shell() {
   const [results, setResults] = useState<Apartment[]>([]);
   const [selected, setSelected] = useState<Apartment | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [catalogView, setCatalogView] = useState<'grid' | 'list'>('grid');
   const { data, isLoading, isError, error } = useApartments(filters, trackResults);
 
   const apartments: Apartment[] = results.length > 0 ? results : data?.items || [];
 
   const hasActiveFilters = useMemo(
     () =>
-      !!(filters.rooms || filters.minPrice || filters.maxPrice ||
+      !!((filters.rooms !== null && filters.rooms !== undefined) || filters.minPrice || filters.maxPrice ||
         filters.minArea || filters.maxArea || filters.district ||
         (filters.keywords && filters.keywords.length > 0)),
     [filters]
@@ -115,8 +116,8 @@ function Shell() {
               onOpenModal={setSelected}
               onToggleFavorite={(a) => toggleFavorite(a)}
               isFavorite={(url) => isFavorite(url)}
-              viewMode={sidebarOpen ? 'list' : 'grid'}
-              onViewModeChange={() => {}}
+              viewMode={catalogView}
+              onViewModeChange={setCatalogView}
               hasActiveFilters={hasActiveFilters}
               onResetFilters={resetFilters}
             />

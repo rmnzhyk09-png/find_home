@@ -23,11 +23,11 @@ export const api = {
   async search(filters: SearchFilters): Promise<SearchResponse> {
     const params = new URLSearchParams();
     if (filters.city) params.set('city', filters.city);
-    if (filters.rooms) params.set('rooms', String(filters.rooms));
-    if (filters.minPrice) params.set('minPrice', String(filters.minPrice));
-    if (filters.maxPrice) params.set('maxPrice', String(filters.maxPrice));
-    if (filters.minArea) params.set('minArea', String(filters.minArea));
-    if (filters.maxArea) params.set('maxArea', String(filters.maxArea));
+    if (filters.rooms !== null && filters.rooms !== undefined) params.set('rooms', String(filters.rooms));
+    if (filters.minPrice != null) params.set('minPrice', String(filters.minPrice));
+    if (filters.maxPrice != null) params.set('maxPrice', String(filters.maxPrice));
+    if (filters.minArea != null) params.set('minArea', String(filters.minArea));
+    if (filters.maxArea != null) params.set('maxArea', String(filters.maxArea));
     if (filters.district) params.set('district', filters.district);
     if (filters.keywords?.length) params.set('keywords', filters.keywords.join(','));
     

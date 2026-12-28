@@ -1,7 +1,7 @@
 /**
  * GET /api/sources — список обрабатываемых площадок.
  */
-const SOURCES = ["Дом.РФ", "M2.ru", "Циан", "ДомКлик"];
+const SOURCES = ["Дом.РФ", "M2.ru", "Циан", "ДомКлик", "Авито"];
 
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -10,6 +10,7 @@ module.exports = async function handler(req, res) {
 
   res.status(200).json({
     sources: SOURCES,
-    description: "Парсинг публичных данных с 4-х крупнейших площадок РФ",
+    description:
+      "Парсинг публичных данных с 5 крупнейших площадок РФ: Циан (SSR initialState), ДомКлик (SEARCH_BFF), Авито (SSR-карточки), M2.ru (новостройки), Дом.РФ",
   });
 };

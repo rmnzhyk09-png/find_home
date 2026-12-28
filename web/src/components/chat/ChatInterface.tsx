@@ -234,8 +234,10 @@ export function ChatInterface({ onSearchResults, onViewModeChange }: ChatInterfa
                   {/* Filters info */}
                   {message.filters && !message.fromUser && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {message.filters.rooms && (
-                        <Badge variant="secondary" className="px-2 py-0.5">{message.filters.rooms}-к</Badge>
+                      {message.filters.rooms !== null && message.filters.rooms !== undefined && (
+                        <Badge variant="secondary" className="px-2 py-0.5">
+                          {message.filters.rooms === 0 ? 'Студия' : `${message.filters.rooms}-к`}
+                        </Badge>
                       )}
                       {message.filters.maxPrice && (
                         <Badge variant="outline" className="px-2 py-0.5">до {(message.filters.maxPrice / 1e6).toFixed(1)} млн</Badge>

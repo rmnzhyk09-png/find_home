@@ -68,8 +68,9 @@ function parseNaturalLanguage(text) {
   const lower = (text || "").toLowerCase();
   const filters = {};
 
-  // Комнаты (регэксп из KvartiraPro + сленг из legacy); позже — старше приоритет: 1 → 4
-  if (/однуш|студи|1-?комнат/.test(lower)) filters.rooms = 1;
+  // Комнаты (регэксп из KvartiraPro + сленг из legacy); позже — старше приоритет: студия(0) → 4
+  if (/студи/.test(lower)) filters.rooms = 0;
+  else if (/однуш|1-?комнат/.test(lower)) filters.rooms = 1;
   if (/двушк|2-?комнат/.test(lower)) filters.rooms = 2;
   if (/тр[её]шк|тр[её]х-?комнат|3-?комнат/.test(lower)) filters.rooms = 3;
   if (/четыр[её]х|4-?комнат/.test(lower)) filters.rooms = 4;
@@ -120,9 +121,13 @@ function parseNaturalLanguage(text) {
     const exact = findCity(lower, CITIES);
     if (exact) filters.city = exact[2];
     else {
-      const stem = CITIES.find(
-        ([k]) => k.length >= 4 && new RegExp("(?<![а-яё])" + k.slice(0, k.length - 2), "i").test(lower)
-      );
+      const stem = CITIES.find(([k]) => {
+        if (k.length < 3) return false;
+        // основа без конечной гласной/ь + до 3 букв окончания: «Уфе», «Казани», «Перми», «Томске»
+        const base = k.replace(/[аяьй]$/, "");
+        if (base.length < 2) return false;
+        return new RegExp("(?<![а-яё])" + base + "[а-яё]{0,3}(?![а-яё])", "i").test(lower);
+      });
       if (stem) filters.city = stem[2];
       else if (/(нижн[ей]|горьк)/.test(lower)) filters.city = "nizhny-novgorod";
       else if (/ростов/.test(lower)) filters.city = "rostov-na-donu";
@@ -181,7 +186,7 @@ async function parseNLWithLLM(message) {
   const sys =
     "Ты извлекаешь фильтры поиска квартиры из сообщения на русском. " +
     `Только JSON без пояснений, схема: ${JSON.stringify(LLM_FILTER_SCHEMA)}. ` +
-    "Цены в рублях (млн → ×1e6, тыс → ×1e3). Сленг: двушка=2, однушка=1, трёшка=3, нск=новосибирск. " +
+    "Цены в рублях (млн → ×1e6, тыс → ×1e3). Сленг: студия=0, однушка=1, двушка=2, трёшка=3, нск=новосибирск. " +
     "city — slug РОВНО из этого списка, иначе null: " + Object.keys(CITY_DB).join(", ") + ". " +
     "«не в центре» → excludeDistrict='Центр'. keywords — инфраструктура из текста (метро, школа, парк, новостройка, ипотека, ремонт).";
   const text = await chatComplete(
@@ -280,7 +285,8 @@ function sanitizeAnswer(text) {
 
 function generateResponse(filters, count) {
   const parts = [];
-  if (filters.rooms) parts.push(`${filters.rooms}-комнатную`);
+  if (filters.rooms === 0) parts.push("студию");
+  else if (filters.rooms) parts.push(`${filters.rooms}-комнатную`);
   if (filters.maxPrice) parts.push(`до ${(filters.maxPrice / 1e6).toFixed(1)} млн`);
   if (filters.minPrice) parts.push(`от ${(filters.minPrice / 1e6).toFixed(1)} млн`);
   if (filters.district) parts.push(`в ${filters.district.toLowerCase()} районе`);
@@ -377,7 +383,10 @@ module.exports = async function handler(req, res) {
         }
         // Ничего в бюджете? Подскажем, сколько стоит ближайшее подходящее по комнатам/городу.
         if (items.length === 0) {
-          const sameRooms = filters.rooms ? results.filter((a) => a.rooms === filters.rooms) : results;
+          const sameRooms =
+            filters.rooms !== null && filters.rooms !== undefined
+              ? results.filter((a) => a.rooms === filters.rooms)
+              : results;
           const pool = sameRooms.length > 0 ? sameRooms : results;
           const cheapest = pool.reduce(
             (min, a) => (a.price > 0 && (!min || a.price < min.price) ? a : min),

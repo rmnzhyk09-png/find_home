@@ -13,6 +13,15 @@ export interface Apartment {
   url: string;
   pricePerMeter?: number;
   images?: string[];
+  sourceId?: string;
+  publishedAt?: string | null;
+  updatedAt?: string | null;
+  isOwner?: boolean;
+  verified?: boolean;
+  lat?: number | null;
+  lon?: number | null;
+  jk?: string;
+  subway?: string;
 }
 
 export interface SearchFilters {

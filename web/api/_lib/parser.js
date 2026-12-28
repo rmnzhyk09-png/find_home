@@ -2,6 +2,10 @@
  * Единая библиотека парсеров: используется всеми serverless-функциями api/.
  * Содержит всё, что раньше было внутри api/parse.js и в Express-бэке KvartiraPro.
  */
+const { parseDomClick: parseDomClickProvider } = require("./providers/domclick");
+const { parseCian: parseCianProvider } = require("./providers/cian");
+const { parseAvito: parseAvitoProvider } = require("./providers/avito");
+
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
   "(KHTML, like Gecko) Chrome/128.0 Safari/537.36";
@@ -339,73 +343,25 @@ async function parseM2(out, sources, city) {
   }
 }
 
-// Циан: вторичка (серверный рендер каталога)
+// Циан: SSR initialState (providers/cian.js) + легаси-фоллбэк по HTML
 async function parseCian(out, sources, city) {
-  const url = `https://${cianHost(city)}.cian.ru/kupit-kvartiru/`;
-  try {
-    const html = await fetchText(url);
-    const s = html
-      .replace(/<style[\s\S]*?<\/style>/g, "")
-      .replace(/<script[\s\S]*?<\/script>/g, "");
-    const segs = s.split(/data-mark="MainPrice"/).slice(1);
-    let added = 0;
-    for (const seg of segs) {
-      const priceM = pick(seg, />([\d][\d\s]{1,11}?)\s*₽</, 1);
-      const price = parseNum(priceM);
-      if (price <= 0) continue;
+  return parseCianProvider(out, sources, city, cityName(city), cianHost(city));
+}
 
-      const text = seg
-        .replace(/<[^>]+>/g, " ")
-        .replace(/&nbsp;/g, " ")
-        .replace(/&quot;/g, '"')
-        .replace(/\s+/g, " ")
-        .trim();
+// ДомКлик: SEARCH_BFF API (providers/domclick.js)
+async function parseDomClickSource(out, sources, city) {
+  return parseDomClickProvider(out, sources, city, cityName(city));
+}
 
-      const params = pick(text, /(\d)\s*-\s*комн\.[^,]{0,20}?,\s*([\d.,]+)\s*м²\s*,\s*(\d+)\/(\d+)\s*этаж/, 1);
-      const rooms = params ? parseInt(params) : 1;
-      const area = params
-        ? parseNum(pick(text, /(\d)-комн\.[^,]{0,20}?,\s*([\d.,]+)\s*м²/, 2))
-        : 0;
+// Авито: SSR-карточки (providers/avito.js), best-effort (часто антибот)
+function avitoSlug(city) {
+  const info = cityInfo(city);
+  if (!info) return city || "moskva";
+  return info.avito || info.m2 || city || "moskva";
+}
 
-      const zhk = pick(text, /ЖК\s*«([^»]+)»/, 1);
-      const distRaw = pick(text, /р-н\s*([А-Яа-яЁё]+)/, 1);
-      const geo = [...seg.matchAll(/data-name="GeoLabel"[^>]*>\s*([^<]{1,90}?)<\/a>/g)].map((m) =>
-        m[1].trim()
-      );
-      const addr = (
-        geo.join(" , ") ||
-        (distRaw ? districtRus(distRaw) + " район" : "") ||
-        cityName(city)
-      ).trim();
-      const urlM =
-        pick(seg, /href="(https?:\/\/(?:www\.)?[^"]*?(?:\/flats\/|kupit-kvartiru|prodazha)[^"]*?)"/, 1) ||
-        url;
-
-      const desc =
-        (text.split("₽/м²")[1] || "").trim().slice(0, 220) ||
-        `Квартира (${rooms}-комн., ${area || "—"} м²) на Циан`;
-
-      out.push({
-        source: "Циан",
-        rooms,
-        district: districtOf(addr, distRaw && districtRus(distRaw) + " район"),
-        address: addr,
-        price,
-        area: area || 40,
-        floor: params ? parseInt(pick(text, /(\d)-комн\.[^,]{0,20}?,\s*[\d.,]+\s*м²\s*,\s*(\d+)\/(\d+)\s*этаж/, 2)) : 1,
-        totalFloors: params ? parseInt(pick(text, /(\d)-комн\.[^,]{0,20}?,\s*[\d.,]+\s*м²\s*,\s*(\d+)\/(\d+)\s*этаж/, 3)) : 10,
-        description: desc,
-        features: zhk
-          ? ["новостройка", "ЖК: " + zhk]
-          : ["вторичная недвижимость"],
-        url: urlM.startsWith("http") ? urlM : "https://" + urlM,
-      });
-      added++;
-    }
-    sources["Циан"] = { ok: true, count: added };
-  } catch (e) {
-    sources["Циан"] = { ok: false, error: e.message };
-  }
+async function parseAvito(out, sources, city) {
+  return parseAvitoProvider(out, sources, city, cityName(city), avitoSlug(city));
 }
 
 // Универсальный JSON-LD парсер (ДомКлик и др.)
@@ -497,7 +453,13 @@ function filterResults(items, filters) {
   filters = filters || {};
   return items.filter((a) => {
     if (filters.excludeDistrict && a.district === filters.excludeDistrict) return false;
-    if (filters.rooms && a.rooms !== filters.rooms) return false;
+    if (
+      filters.rooms !== null &&
+      filters.rooms !== undefined &&
+      filters.rooms !== "" &&
+      Number(a.rooms) !== Number(filters.rooms)
+    )
+      return false;
     if (filters.minPrice && a.price < filters.minPrice) return false;
     if (filters.maxPrice && a.price > filters.maxPrice) return false;
     if (filters.minArea && a.area < filters.minArea) return false;
@@ -524,7 +486,9 @@ function citySanity(results, city) {
   const name = cityName(city);
   if (!name || name === "—") return results;
   return results.filter(
-    (a) => a.address && (a.address.toLowerCase().includes(name.toLowerCase()) || a.address.includes(", " + name))
+    (a) =>
+      (a._city && (a._city === city || a._city === name)) ||
+      (a.address && a.address.toLowerCase().includes(name.toLowerCase()))
   );
 }
 
@@ -543,18 +507,42 @@ function decodeEntities(value) {
     .replace(/&amp;/g, "&");
 }
 
+function normAddressKey(addr) {
+  return String(addr || "")
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/\bулица\b|\bул\.?/g, "ул")
+    .replace(/\bпроспект\b|\bпр-?т\.?|\bпр\./g, "пр")
+    .replace(/\bпереулок\b|\bпер\./g, "пер")
+    .replace(/\bнабережная\b|\bнаб\./g, "наб")
+    .replace(/\bшоссе\b|\bш\./g, "ш")
+    .replace(/\bбульвар\b|\bб-р\.?/g, "бул")
+    .replace(/\bдом\b|\bд\./g, "")
+    .replace(/[^a-zа-я0-9]+/g, "");
+}
+
+// Склейка дублей (в т.ч. между площадками): одинаковые адрес+цена+комнатность+площадь.
+// При совпадении объединяем полезные данные (фото, фичи, свежесть) в первую карточку.
 function dedupeResults(items) {
-  const seen = new Set();
+  const seen = new Map();
   const out = [];
   for (const a of items) {
     const key = [
-      (a.address || "").toLowerCase().replace(/[\s,.]+/g, ""),
+      normAddressKey(a.address),
       Math.round((a.price || 0) / 1000),
-      a.rooms || "",
+      a.rooms ?? "",
       Math.round(a.area || 0),
     ].join("|");
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const prev = seen.get(key);
+    if (prev) {
+      prev.features = [...new Set([...(prev.features || []), ...(a.features || [])])].slice(0, 10);
+      if ((!prev.images || prev.images.length === 0) && a.images && a.images.length) prev.images = a.images;
+      if (!prev.updatedAt && a.updatedAt) prev.updatedAt = a.updatedAt;
+      if (!prev.publishedAt && a.publishedAt) prev.publishedAt = a.publishedAt;
+      if (prev.verified == null && a.verified != null) prev.verified = a.verified;
+      continue;
+    }
+    seen.set(key, a);
     out.push(a);
   }
   return out;
@@ -567,14 +555,19 @@ async function fetchAllSources(city) {
     parseDomRf(results0, sources, city),
     parseM2(results0, sources, city),
     parseCian(results0, sources, city),
-    parseJsonLd("ДомКлик", "https://domclick.ru/", results0, sources, city),
+    parseDomClickSource(results0, sources, city),
+    parseAvito(results0, sources, city),
   ]);
   const results = dedupeResults(
-    citySanity(results0, city).map((a) => ({
-      ...a,
-      address: decodeEntities(a.address),
-      description: decodeEntities(a.description),
-    }))
+    citySanity(results0, city).map((a) => {
+      const { _city, ...rest } = a;
+      return {
+        ...rest,
+        address: decodeEntities(rest.address),
+        description: decodeEntities(rest.description),
+        features: (rest.features || []).map(decodeEntities),
+      };
+    })
   );
   return { results, sources };
 }
@@ -599,7 +592,12 @@ module.exports = {
   parseDomRf,
   parseM2,
   parseCian,
+  parseDomClickSource,
+  parseAvito,
   parseJsonLd,
+  avitoSlug,
   filterResults,
   fetchAllSources,
+  dedupeResults,
+  citySanity,
 };

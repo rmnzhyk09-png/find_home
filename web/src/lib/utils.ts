@@ -35,12 +35,38 @@ export function formatPricePerMeter(price: number, area: number): string {
   return formatPrice(Math.round(price / area)) + '/м²';
 }
 
+export function formatRooms(rooms: number): string {
+  if (rooms === 0) return 'Студия';
+  return `${rooms}-комнатная`;
+}
+
+export function formatRoomsShort(rooms: number): string {
+  if (rooms === 0) return 'Студия';
+  return `${rooms}-к`;
+}
+
+export function isRecentDate(value?: string | null, days = 7): boolean {
+  if (!value) return false;
+  const t = new Date(value).getTime();
+  if (!Number.isFinite(t)) return false;
+  const now = Date.now();
+  return now - t <= days * 86400000 && t <= now + 86400000;
+}
+
+export function formatDateRu(value?: string | null): string {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
 export function getSourceColor(source: string): string {
   const colors: Record<string, string> = {
     'Дом.РФ': 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
     'M2.ru': 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
     'Циан': 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
     'ДомКлик': 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
+    'Авито': 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400',
   };
   return colors[source] || 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
 }
@@ -51,6 +77,7 @@ export function getSourceIcon(source: string): string {
     'M2.ru': '🏗️',
     'Циан': '🏠',
     'ДомКлик': '🔑',
+    'Авито': '🏷️',
   };
   return icons[source] || '📍';
 }
@@ -116,6 +143,40 @@ export const RU_CITIES = [
   { value: 'tomsk', label: 'Томск' },
   { value: 'barnaul', label: 'Барнаул' },
   { value: 'kaliningrad', label: 'Калининград' },
+  { value: 'tolyatti', label: 'Тольятти' },
+  { value: 'izhevsk', label: 'Ижевск' },
+  { value: 'ulyanovsk', label: 'Ульяновск' },
+  { value: 'yaroslavl', label: 'Ярославль' },
+  { value: 'orenburg', label: 'Оренбург' },
+  { value: 'ryazan', label: 'Рязань' },
+  { value: 'penza', label: 'Пенза' },
+  { value: 'lipetsk', label: 'Липецк' },
+  { value: 'kirov', label: 'Киров' },
+  { value: 'tula', label: 'Тула' },
+  { value: 'cheboksary', label: 'Чебоксары' },
+  { value: 'kursk', label: 'Курск' },
+  { value: 'ivanovo', label: 'Иваново' },
+  { value: 'tver', label: 'Тверь' },
+  { value: 'bryansk', label: 'Брянск' },
+  { value: 'belgorod', label: 'Белгород' },
+  { value: 'vladimir', label: 'Владимир' },
+  { value: 'smolensk', label: 'Смоленск' },
+  { value: 'kostroma', label: 'Кострома' },
+  { value: 'pskov', label: 'Псков' },
+  { value: 'vologda', label: 'Вологда' },
+  { value: 'cherepovets', label: 'Череповец' },
+  { value: 'taganrog', label: 'Таганрог' },
+  { value: 'stavropol', label: 'Ставрополь' },
+  { value: 'vladikavkaz', label: 'Владикавказ' },
+  { value: 'kurgan', label: 'Курган' },
+  { value: 'surgut', label: 'Сургут' },
+  { value: 'yakutsk', label: 'Якутск' },
+  { value: 'chita', label: 'Чита' },
+  { value: 'blagoveshchensk', label: 'Благовещенск' },
+  { value: 'nizhnevartovsk', label: 'Нижневартовск' },
+  { value: 'khabarovsk', label: 'Хабаровск' },
+  { value: 'yuzhno-sakhalinsk', label: 'Южно-Сахалинск' },
+  { value: 'dzerzhinsk', label: 'Дзержинск' },
 ];
 
 export const NSK_DISTRICTS = [
