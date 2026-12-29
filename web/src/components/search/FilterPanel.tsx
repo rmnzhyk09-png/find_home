@@ -20,6 +20,15 @@ interface FilterPanelProps {
   totalCount: number;
 }
 
+function sourceErrorLabel(error?: string): string {
+  const e = String(error || '').toLowerCase();
+  if (!e) return 'нет данных';
+  if (/капч|captcha|антибот|too-many|429|439|firewall/.test(e)) return 'защита от ботов';
+  if (/fetch failed|timeout|abort|enotfound|econn|network/.test(e)) return 'недоступен';
+  if (/http 5\d\d/.test(e)) return 'ошибка сервера';
+  return 'временно недоступен';
+}
+
 export function FilterPanel({ 
   filters, 
   onChange, 
@@ -96,12 +105,16 @@ export function FilterPanel({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {Object.entries(sources).map(([source, data]) => (
-              <Badge 
-                key={source} 
-                variant={data.ok ? 'outline' : 'destructive'} 
-                className="px-2 py-1 text-xs flex-1 min-w-0 justify-center"
+              <Badge
+                key={source}
+                variant="outline"
+                title={data.ok ? `${source}: ${data.count} объявлений` : sourceErrorLabel(data.error)}
+                className={cn(
+                  'px-2 py-1 text-xs flex-1 min-w-0 justify-center',
+                  !data.ok && 'opacity-60'
+                )}
               >
-                {source}: {data.ok ? data.count : '⚠️'}
+                {source}: {data.ok ? data.count : '—'}
               </Badge>
             ))}
           </div>
@@ -246,10 +259,14 @@ export function FilterPanel({
           >
             <div className="space-y-2">
               {Object.entries(sources).map(([source, data]) => (
-                <div key={source} className="flex items-center justify-between p-2 rounded-lg bg-muted/50">
+                <div key={source} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-muted/50">
                   <span className="text-sm font-medium">{source}</span>
-                  <Badge variant={data.ok ? 'success' : 'destructive'} className="px-2 py-0.5">
-                    {data.ok ? `${data.count} об.` : `Ошибка: ${data.error?.slice(0, 20)}`}
+                  <Badge
+                    variant={data.ok ? 'success' : 'secondary'}
+                    className="px-2 py-0.5 text-right"
+                    title={data.error || undefined}
+                  >
+                    {data.ok ? `${data.count} об.` : sourceErrorLabel(data.error)}
                   </Badge>
                 </div>
               ))}

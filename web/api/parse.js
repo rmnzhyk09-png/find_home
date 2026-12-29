@@ -1,14 +1,14 @@
 /**
  * GET /api/parse?city=&rooms=&minPrice=&maxPrice=
  * Обратная совместимость: ту же логику и формат ответа, что и ранее,
- * но все парсеры теперь живут в ../_lib/parser.js.
+ * но все парсеры теперь живут в ./_lib/parser.js.
  */
 const {
   cacheGet,
   cacheSet,
   fetchAllSources,
   filterResults,
-} = require("../_lib/parser");
+} = require("./_lib/parser");
 
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
