@@ -56,6 +56,7 @@ export function parseNaturalLanguage(text: string): SearchFilters {
   const filters: SearchFilters = {};
 
   // Комнаты
+  if (/студи/.test(lower)) filters.rooms = 0;
   const roomsMatch = lower.match(/(\d)\s*[- ]?\s*(?:комнат|комн|к\b)/);
   if (roomsMatch) filters.rooms = parseInt(roomsMatch[1]);
 
@@ -105,7 +106,8 @@ export function parseNaturalLanguage(text: string): SearchFilters {
 
 export function filtersToQueryString(filters: SearchFilters): string {
   const parts: string[] = [];
-  if (filters.rooms) parts.push(`${filters.rooms}-комнатную`);
+  if (filters.rooms === 0) parts.push('студию');
+  else if (filters.rooms) parts.push(`${filters.rooms}-комнатную`);
   if (filters.maxPrice) parts.push(`до ${(filters.maxPrice / 1e6).toFixed(1)} млн`);
   if (filters.minPrice) parts.push(`от ${(filters.minPrice / 1e6).toFixed(1)} млн`);
   if (filters.district) parts.push(`в ${filters.district.toLowerCase()} районе`);

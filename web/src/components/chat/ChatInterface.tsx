@@ -24,7 +24,7 @@ const WELCOME_MESSAGES = [
 ];
 
 const THINKING_MESSAGES = [
-  'Ищу по базам Дом.РФ, M2.ru, Циан, ДомКлик...',
+  'Ищу по базам ДомКлик, M2.ru, Циан, Авито, Дом.РФ...',
   'Анализирую объявления...',
   'Фильтрую по твоим критериям...',
   'Почти готово!',
@@ -350,7 +350,7 @@ export function ChatInterface({ onSearchResults, onViewModeChange }: ChatInterfa
           </Button>
         </div>
         <p className="text-center text-xs text-muted-foreground mt-2">
-          Поиск по Дом.РФ, M2.ru, Циан, ДомКлик •{' '}
+          Поиск по ДомКлик, M2.ru, Циан, Авито, Дом.РФ •{' '}
           <span className="flex inline-items-center gap-1">
             <Sparkles className="h-3 w-3 text-primary" />
             ИИ-парсинг естественного языка

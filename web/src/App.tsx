@@ -46,6 +46,11 @@ function Shell() {
   const [catalogView, setCatalogView] = useState<'grid' | 'list'>('grid');
   const { data, isLoading, isError, error } = useApartments(filters, trackResults);
 
+  // Каталог при прямом заходе сразу показывает выдачу города по умолчанию
+  React.useEffect(() => {
+    if (activeMode === 'catalog' && !trackResults) setTrackResults(true);
+  }, [activeMode, trackResults]);
+
   const apartments: Apartment[] = results.length > 0 ? results : data?.items || [];
 
   const hasActiveFilters = useMemo(
