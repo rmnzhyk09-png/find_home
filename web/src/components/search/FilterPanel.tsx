@@ -87,7 +87,7 @@ export function FilterPanel({
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={onToggle} className="lg:hidden" aria-label="Закрыть фильтры">
+            <Button variant="ghost" size="icon" onClick={onToggle} aria-label="Закрыть фильтры">
               <X className="h-5 w-5" />
             </Button>
             {hasActiveFilters && (

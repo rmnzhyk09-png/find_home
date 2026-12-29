@@ -29,6 +29,15 @@ export function ApartmentModal({ apartment, isOpen, onClose }: ApartmentModalPro
   const pricePerMeter = apartment?.pricePerMeter || (apartment && apartment.area > 0 ? Math.round(apartment.price / apartment.area) : 0);
   const SourceIcon: React.ComponentType<{ className?: string }> = apartment ? (sourceIcons[apartment.source] || MapPin) : MapPin;
 
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!apartment || !isOpen) return null;
 
   return (

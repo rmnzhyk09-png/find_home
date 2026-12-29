@@ -7,6 +7,8 @@ import { ResultsGrid } from '@/components/search/ResultsGrid';
 import { FavoritesPanel } from '@/components/favorites/FavoritesPanel';
 import { HistoryPanel } from '@/components/history/HistoryPanel';
 import { ApartmentModal } from '@/components/apartment/ApartmentModal';
+import { Button } from '@/components/ui/Button';
+import { SlidersHorizontal } from 'lucide-react';
 import { useUIStore, useFavoritesStore } from '@/lib/stores';
 import { useApartments } from '@/hooks/useApartments';
 import type { Apartment, SearchFilters } from '@/types';
@@ -114,6 +116,22 @@ function Shell() {
               sources={data?.sources || {}}
               totalCount={data?.count ?? apartments.length}
             />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                onClick={() => setShowFilters(true)}
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+                Фильтры и источники
+              </Button>
+              {hasActiveFilters && (
+                <Button variant="ghost" size="sm" onClick={resetFilters}>
+                  Сбросить фильтры
+                </Button>
+              )}
+            </div>
             <ResultsGrid
               apartments={apartments}
               isLoading={isLoading}
