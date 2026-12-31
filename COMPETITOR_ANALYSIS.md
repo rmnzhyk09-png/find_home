@@ -1,10 +1,10 @@
 # Анализ конкурентов и источники данных
 
-Документ фиксирует, что болит у пользователей Авито / Циан / ДомКлик / Яндекс.Недвижимости / Этажей (по отзывам в RuStore и на отзовиках) и что из этого реализовано в `find_home`.
+Документ фиксирует, что болит у пользователей Авито / Циан / ДомКлик / Яндекс.Недвижимости / Этажей (по выгрузке отзывов из RuStore) и что из этого реализовано в `find_home`.
 
 ## 1. Отзывы: частые жалобы
 
-Собраны публичные отзывы из RuStore (Циан 4.5/8312, Авито 4.7/1 858 646, Яндекс.Недвижимость, Этажи, M2, ДомКлик.Ипотека) и отзовиков (Otzovik, irecommend).
+Использована выгрузка публичных отзывов из RuStore по 6 приложениям: Циан, Авито, Яндекс.Недвижимость, Этажи, M2, ДомКлик.Ипотека (по 24–30 отзывов на приложение). Тексты с Otzovik/irecommend не выгружались.
 
 | Боль пользователей | Как закрыто в `find_home` |
 |---|---|
@@ -27,7 +27,7 @@
 | **Циан** | SSR-выдача `https://<sub>.cian.ru/kupit-kvartiru/`: без выполнения JS достаём сбалансированный JSON из `_cianConfig['frontend-serp']` → `key:"initialState"` → `results.offers[]` (id, roomsCount, totalArea, floorNumber/building.floorsCount, bargainTerms.priceRur, geo.address/userInput/jk, photos, description, category). При отсутствии `initialState` — фоллбэк на разбор HTML `data-mark="MainPrice"`. | `providers/cian.js` |
 | **Авито** | SSR-HTML `https://www.avito.ru/<slug>/kvartiry/prodam`: карточки `[data-marker="item"]` (data-item-id, schema.org Product: itemprop=url/name/price, item-address, item-photo). При антиботе (429/439/captcha) источник помечается `ok:false`, остальные работают. | `providers/avito.js` |
 | **M2.ru** | HTML новостроек `https://m2.ru/<slug>/novostroyki/` (карточки ЖК и диапазоны цен по комнатности). | `parser.js` (`parseM2`) |
-| **Дом.РФ** | REST `https://api.domrf.ru/v1/listings` (DNS хоста нестабилен — best-effort). | `parser.js` (`parseDomRf`) |
+| **Дом.РФ** | REST `https://api.domrf.ru/v1/listings`; регион задаётся через `DOMRF_REGION_ID` (без него источник честно возвращает `ok:false` «регион не настроен»). DNS хоста нестабилен — best-effort. | `parser.js` (`parseDomRf`) |
 
 Дополнительно: `GET /api/diag?city=novosibirsk` — диагностика доступности каждого источника из текущего рантайма (Vercel serverless / локально): время ответа, `ok`, `count`/`error`, пример объявления. Используется, чтобы понять, какие площадки доступны с IP Vercel (локально Циан/Авито/Дом.РФ блокируются, ДомКлик и M2 работают).
 

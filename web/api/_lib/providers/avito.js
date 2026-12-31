@@ -43,14 +43,14 @@ function parseTitle(title) {
   }
   m = t.match(/студи[яю],?\s*([\d.,]+)\s*м²(?:,?\s*(\d+)\s*\/\s*(\d+)\s*эт)?/i);
   if (m) {
-    return { rooms: 0, area: num(m[1]), floor: m[2] ? parseInt(m[2], 10) : 1, totalFloors: m[3] ? parseInt(m[3], 10) : 10 };
+    return { rooms: 0, area: num(m[1]), floor: m[2] ? parseInt(m[2], 10) : 0, totalFloors: m[3] ? parseInt(m[3], 10) : 0 };
   }
   m = t.match(/(\d+)\s*-?\s*комн\.?\s*квартира,?\s*([\d.,]+)\s*м²/i);
   if (m) {
-    return { rooms: parseInt(m[1], 10), area: num(m[2]), floor: 1, totalFloors: 10 };
+    return { rooms: parseInt(m[1], 10), area: num(m[2]), floor: 0, totalFloors: 0 };
   }
   const areaOnly = t.match(/([\d.,]+)\s*м²/);
-  return { rooms: null, area: areaOnly ? num(areaOnly[1]) : 0, floor: 1, totalFloors: 10 };
+  return { rooms: null, area: areaOnly ? num(areaOnly[1]) : 0, floor: 0, totalFloors: 0 };
 }
 
 function normalizeAvitoCard(chunk, cityLabel) {
@@ -96,13 +96,16 @@ function normalizeAvitoCard(chunk, cityLabel) {
     if (rooms == null) {
       const rm = text.match(/(\d+)\s*-\s*к\.\s*квартира/i);
       const sm = /студи/i.test(text);
-      rooms = sm ? 0 : rm ? parseInt(rm[1], 10) : 1;
+      // Если комнатность не распознана — оставляем null, а не выдумываем 1
+      rooms = sm ? 0 : rm ? parseInt(rm[1], 10) : null;
     }
   }
-  if (area <= 0) area = 40;
+  // Без площади объявление бесполезно для фильтров и цены за м² — пропускаем
+  if (area <= 0) return null;
 
-  const floor = parsed.floor || 1;
-  const totalFloors = parsed.totalFloors || 10;
+  // 0 = данных нет (не подставляем выдуманные этажность/этаж)
+  const floor = parsed.floor || 0;
+  const totalFloors = parsed.totalFloors || 0;
 
   // Адрес/ЖК из блока item-address (вёрстка Авито меняется — берём аккуратный фрагмент текста)
   let addr = "";
@@ -134,7 +137,15 @@ function normalizeAvitoCard(chunk, cityLabel) {
     chunk.match(/<img[^>]+src="(https:\/\/[^"]*img\.avito\.st[^"]+)"/);
   if (imgM) img = decodeEntities(imgM[1]);
 
-  const description = `${rooms === 0 ? "Студия" : rooms + "-комн. квартира"}, ${area} м², ${floor}/${totalFloors} эт. на Авито`;
+  const roomsLabel =
+    rooms == null ? "Квартира" : rooms === 0 ? "Студия" : `${rooms}-комн. квартира`;
+  const floorLabel =
+    floor > 0 && totalFloors > 0
+      ? `, ${floor}/${totalFloors} эт.`
+      : floor > 0
+        ? `, ${floor} эт.`
+        : "";
+  const description = `${roomsLabel}, ${area} м²${floorLabel} на Авито`;
 
   return {
     id: id ? `avito-${id}` : undefined,
@@ -149,7 +160,7 @@ function normalizeAvitoCard(chunk, cityLabel) {
     totalFloors,
     description,
     features: [],
-    url: url || (id ? `https://www.avito.ru/${id}` : "https://www.avito.ru/"),
+    url: url || "https://www.avito.ru/",
     pricePerMeter: Math.round(price / area),
     images: img ? [img] : [],
     publishedAt: null,

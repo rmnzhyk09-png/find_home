@@ -198,7 +198,7 @@ fun ApartmentCard(
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "${apartment.rooms}-комн., ${apartment.area.toInt()} м²",
+                    text = "${if (apartment.rooms == 0) "Студия" else "${apartment.rooms}-комн."}, ${apartment.area.toInt()} м²",
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 19.sp,
                     color = Axis.Ink

@@ -137,10 +137,12 @@ function normalizeCianOffer(o, cityLabel, host) {
   const area = num(o.totalArea);
   if (price <= 0 || area <= 0) return null;
 
-  const roomsRaw = Number(o.roomsCount);
-  const rooms = Number.isFinite(roomsRaw) && roomsRaw >= 0 ? roomsRaw : 1;
-  const floor = num(o.floorNumber) || 1;
-  const totalFloors = num(o.building?.floorsCount) || num(o.newbuilding?.floorsCount) || 10;
+  const roomsRaw =
+    o.roomsCount != null && o.roomsCount !== "" ? Number(o.roomsCount) : NaN;
+  const rooms = Number.isFinite(roomsRaw) && roomsRaw >= 0 ? roomsRaw : null;
+  // 0 = данных нет (не подставляем выдуманные этажность/этаж)
+  const floor = num(o.floorNumber) || 0;
+  const totalFloors = num(o.building?.floorsCount) || num(o.newbuilding?.floorsCount) || 0;
 
   const geo = o.geo || {};
   const geoParts = Array.isArray(geo.address) ? geo.address : [];
@@ -185,9 +187,17 @@ function normalizeCianOffer(o, cityLabel, host) {
   if (url.startsWith("/")) url = "https://" + host + ".cian.ru" + url;
   url = url.split("?")[0];
 
+  const roomsLabel =
+    rooms == null ? "Квартира" : rooms === 0 ? "Студия" : `${rooms}-комн. квартира`;
+  const floorLabel =
+    floor > 0 && totalFloors > 0
+      ? `, ${floor}/${totalFloors} эт.`
+      : floor > 0
+        ? `, ${floor} эт.`
+        : "";
   const description =
     String(o.description || "").replace(/\s+/g, " ").trim().slice(0, 400) ||
-    `${rooms === 0 ? "Студия" : rooms + "-комн. квартира"}, ${area} м², ${floor}/${totalFloors} эт.${jk ? `, ЖК «${jk}»` : ""}`;
+    `${roomsLabel}, ${area} м²${floorLabel}${jk ? `, ЖК «${jk}»` : ""}`;
 
   return {
     id: id ? `cian-${id}` : undefined,
@@ -227,29 +237,35 @@ function parseCianLegacy(html, cityLabel) {
     if (price <= 0) continue;
     const text = stripTags(seg);
     const params = text.match(/(\d)\s*-\s*комн\.[^,]{0,20}?,\s*([\d.,]+)\s*м²\s*,\s*(\d+)\/(\d+)\s*этаж/);
-    const rooms = params ? parseInt(params[1], 10) : 1;
     const area = params ? num(params[2]) : 0;
-    const floor = params ? parseInt(params[3], 10) : 1;
-    const totalFloors = params ? parseInt(params[4], 10) : 10;
+    // Без площади объявление бесполезно для фильтров и цены за м² — пропускаем
+    if (area <= 0) continue;
+    const rooms = params ? parseInt(params[1], 10) : null;
+    const floor = params ? parseInt(params[3], 10) : 0;
+    const totalFloors = params ? parseInt(params[4], 10) : 0;
     const zhk = (text.match(/ЖК\s*«([^»]+)»/) || [])[1] || "";
     const geoLabels = [...seg.matchAll(/data-name="GeoLabel"[^>]*>\s*([^<]{1,90}?)<\/a>/g)].map((m) => m[1].trim());
     let addr = geoLabels.join(", ");
     if (cityLabel && !addr.toLowerCase().includes(cityLabel.toLowerCase())) addr = addr ? `${cityLabel}, ${addr}` : cityLabel;
     const urlM =
       (seg.match(/href="(https?:\/\/(?:www\.)?[^"]*?(?:\/flats\/|kupit-kvartiru|prodazha)[^"]*?)"/) || [])[1] || "";
+    const roomsLabel = rooms == null ? "Квартира" : rooms === 0 ? "Студия" : `${rooms}-комн. квартира`;
+    const floorLabel = floor > 0 && totalFloors > 0 ? `, ${floor}/${totalFloors} эт.` : "";
     items.push({
       source: "Циан",
       rooms,
       district: "—",
       address: addr || cityLabel || "—",
       price,
-      area: area || 40,
+      area,
       floor,
       totalFloors,
-      description: (text.split("₽/м²")[1] || "").trim().slice(0, 220) || `Квартира (${rooms}-комн., ${area || "—"} м²) на Циан`,
-      features: zhk ? ["новостройка", "ЖК: " + zhk] : ["вторичная недвижимость"],
+      description:
+        (text.split("₽/м²")[1] || "").trim().slice(0, 220) ||
+        `${roomsLabel}, ${area} м²${floorLabel} на Циан`,
+      features: zhk ? ["ЖК: " + zhk] : [],
       url: urlM || "https://www.cian.ru/kupit-kvartiru/",
-      pricePerMeter: area > 0 ? Math.round(price / area) : undefined,
+      pricePerMeter: Math.round(price / area),
       _city: cityLabel || undefined,
     });
   }

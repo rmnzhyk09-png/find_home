@@ -35,7 +35,7 @@ fun SettingsDialog(vm: MainViewModel, onClose: () -> Unit) {
         text = {
             Column {
                 Text(
-                    "Робот сам собирает объявления с площадок (Циан, M2.ru, Дом.РФ, ДомКлик) " +
+                    "Робот сам собирает объявления с открытых площадок (M2.ru, Дом.РФ, ДомКлик) " +
                         "и подбирает варианты по чётким правилам — без внешнего ИИ, всё работает на устройстве.",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

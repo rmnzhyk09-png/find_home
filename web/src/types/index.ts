@@ -1,16 +1,22 @@
 export interface Apartment {
   id?: string;
   source: string;
-  rooms: number;
+  /** null — комнатность не указана в источнике; 0 — студия */
+  rooms: number | null;
   district: string;
   address: string;
   price: number;
+  /** 0 — площадь не указана в источнике */
   area: number;
+  /** 0 — этаж не указан в источнике */
   floor: number;
+  /** 0 — этажность не указана в источнике */
   totalFloors: number;
   description: string;
   features: string[];
   url: string;
+  /** Для M2.ru: верхняя граница диапазона площадей из карточки ЖК */
+  areaMax?: number | null;
   pricePerMeter?: number;
   images?: string[];
   sourceId?: string;
@@ -32,6 +38,7 @@ export interface SearchFilters {
   minArea?: number | null;
   maxArea?: number | null;
   district?: string | null;
+  excludeDistrict?: string | null;
   keywords?: string[];
 }
 
@@ -51,6 +58,7 @@ export interface ChatMessage {
   fromUser: boolean;
   timestamp: Date;
   apartments?: Apartment[];
+  totalCount?: number;
   filters?: SearchFilters;
   isLoading?: boolean;
 }
@@ -83,6 +91,5 @@ export type ViewMode = 'chat' | 'catalog' | 'favorites' | 'history';
 
 export interface AppState {
   viewMode: ViewMode;
-  sidebarOpen: boolean;
   theme: 'light' | 'dark' | 'system';
 }

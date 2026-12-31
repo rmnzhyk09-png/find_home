@@ -50,60 +50,6 @@ export const api = {
   },
 };
 
-// NLP парсер для чата (клиентская сторона для мгновенного превью)
-export function parseNaturalLanguage(text: string): SearchFilters {
-  const lower = text.toLowerCase();
-  const filters: SearchFilters = {};
-
-  // Комнаты
-  if (/студи/.test(lower)) filters.rooms = 0;
-  const roomsMatch = lower.match(/(\d)\s*[- ]?\s*(?:комнат|комн|к\b)/);
-  if (roomsMatch) filters.rooms = parseInt(roomsMatch[1]);
-
-  // Цена
-  const priceMatch = lower.match(/(?:до|макс|максимум|не\s+более)\s*(\d+(?:[.,]\d+)?)\s*(?:млн|млн\.|миллион|тыс|тыс\.|к|k)/);
-  if (priceMatch) {
-    const val = parseFloat(priceMatch[1].replace(',', '.'));
-    const unit = priceMatch[0].includes('тыс') || priceMatch[0].includes('к') || priceMatch[0].includes('k') ? 1000 : 1000000;
-    filters.maxPrice = val * unit;
-  }
-  const minPriceMatch = lower.match(/(?:от|мин|минимум|не\s+менее)\s*(\d+(?:[.,]\d+)?)\s*(?:млн|млн\.|миллион|тыс|тыс\.|к|k)/);
-  if (minPriceMatch) {
-    const val = parseFloat(minPriceMatch[1].replace(',', '.'));
-    const unit = minPriceMatch[0].includes('тыс') || minPriceMatch[0].includes('к') || minPriceMatch[0].includes('k') ? 1000 : 1000000;
-    filters.minPrice = val * unit;
-  }
-
-  // Площадь
-  const areaMatch = lower.match(/(?:площад|м²|м2|кв\.?\s*м)\s*(?:от|до)?\s*(\d+(?:[.,]\d+)?)\s*[-–]?\s*(\d+(?:[.,]\d+)?)/);
-  if (areaMatch) {
-    if (areaMatch[1]) filters.minArea = parseFloat(areaMatch[1].replace(',', '.'));
-    if (areaMatch[2]) filters.maxArea = parseFloat(areaMatch[2].replace(',', '.'));
-  }
-
-  // Районы
-  const districts = [
-    'заельцовский', 'октябрьский', 'ленинский', 'кировский',
-    'советский', 'первомайский', 'калининский', 'дзержинский', 'центр', 'академгородок', 'лаврентьев'
-  ];
-  for (const d of districts) {
-    if (lower.includes(d)) {
-      filters.district = d.charAt(0).toUpperCase() + d.slice(1);
-      break;
-    }
-  }
-
-  // Ключевые слова
-  const keywords = [];
-  if (lower.includes('новострой') || lower.includes('жк') || lower.includes('застройщ')) keywords.push('новостройка');
-  if (lower.includes('вторичн')) keywords.push('вторичная');
-  if (lower.includes('без комисс')) keywords.push('без комиссии');
-  if (lower.includes('ипотек')) keywords.push('ипотека');
-  if (keywords.length > 0) filters.keywords = keywords;
-
-  return filters;
-}
-
 export function filtersToQueryString(filters: SearchFilters): string {
   const parts: string[] = [];
   if (filters.rooms === 0) parts.push('студию');

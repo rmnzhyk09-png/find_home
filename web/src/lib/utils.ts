@@ -19,7 +19,18 @@ export function formatPriceShort(price: number): string {
 }
 
 export function formatArea(area: number): string {
+  if (!area || area <= 0) return '—';
   return `${area} м²`;
+}
+
+/** «5/9 этаж», «5 этаж» или пустая строка, если этаж/этажность неизвестны (0). */
+export function formatFloor(floor?: number | null, totalFloors?: number | null): string {
+  const f = floor || 0;
+  const t = totalFloors || 0;
+  if (f > 0 && t > 0) return `${f}/${t} этаж`;
+  if (f > 0) return `${f} этаж`;
+  if (t > 0) return `${t} эт. дом`;
+  return '';
 }
 
 export function pluralVariants(n: number): string {
@@ -35,12 +46,14 @@ export function formatPricePerMeter(price: number, area: number): string {
   return formatPrice(Math.round(price / area)) + '/м²';
 }
 
-export function formatRooms(rooms: number): string {
+export function formatRooms(rooms?: number | null): string {
+  if (rooms == null) return 'Комнатность не указана';
   if (rooms === 0) return 'Студия';
   return `${rooms}-комнатная`;
 }
 
-export function formatRoomsShort(rooms: number): string {
+export function formatRoomsShort(rooms?: number | null): string {
+  if (rooms == null) return '—';
   if (rooms === 0) return 'Студия';
   return `${rooms}-к`;
 }

@@ -129,7 +129,7 @@ class LocalBrain(private val db: ApartmentDb) {
         s.contains("двушк") -> 2
         s.contains("трёшк") || s.contains("трешк") -> 3
         s.contains("четырёх") -> 4
-        s.contains("студ") -> 1
+        s.contains("студ") -> 0
         else -> {
             val n = Regex("""(\d+)\s*[- ]?комнат""").find(s)?.groupValues?.get(1)?.toIntOrNull()
             n
@@ -202,6 +202,7 @@ class LocalBrain(private val db: ApartmentDb) {
     }
 
     private fun pluralRooms(n: Int): String = when (n) {
+        0 -> "студию"
         1 -> "1-комнатную квартиру"
         2 -> "2-комнатную квартиру"
         3 -> "3-комнатную квартиру"
@@ -209,12 +210,14 @@ class LocalBrain(private val db: ApartmentDb) {
         else -> "$n комнат"
     }
 
-    fun fmtShort(a: Apartment): String =
-        "${emojiRooms(a.rooms)} ${a.rooms}-комн., ${a.area.toInt()} м², ${a.district}, ${a.address}\n" +
+    fun fmtShort(a: Apartment): String {
+        val roomsLabel = if (a.rooms == 0) "Студия" else "${a.rooms}-комн."
+        return "${emojiRooms(a.rooms)} $roomsLabel, ${a.area.toInt()} м², ${a.district}, ${a.address}\n" +
             "   💰 ${formatPrice(a.price)} • ${a.source} • совпадение по вашим критериям"
+    }
 
     private fun emojiRooms(rooms: Int): String = when (rooms) {
-        1 -> "🏠"
+        0, 1 -> "🏠"
         2 -> "🏡"
         else -> "🏘️"
     }

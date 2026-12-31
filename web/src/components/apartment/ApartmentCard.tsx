@@ -9,6 +9,7 @@ import {
   formatPrice,
   formatArea,
   formatPriceShort,
+  formatFloor,
   formatRooms,
   formatRoomsShort,
   formatDateRu,
@@ -67,6 +68,7 @@ export function ApartmentCard({
   const SourceIcon = sourceIcons[apartment.source] || MapPin;
   const fresh = isRecentDate(apartment.updatedAt || apartment.publishedAt, 7);
   const deal = marketDelta != null && marketDelta <= -7;
+  const floorLabel = formatFloor(apartment.floor, apartment.totalFloors);
 
   const cardVariants = {
     hidden: { opacity: 0, y: 20 },
@@ -212,10 +214,12 @@ export function ApartmentCard({
               <Home className="h-3 w-3" />
               {formatArea(apartment.area)}
             </Badge>
-            <Badge variant="outline" className="gap-1">
-              <Building2 className="h-3 w-3" />
-              {apartment.floor}/{apartment.totalFloors} этаж
-            </Badge>
+            {floorLabel && (
+              <Badge variant="outline" className="gap-1">
+                <Building2 className="h-3 w-3" />
+                {floorLabel}
+              </Badge>
+            )}
             {apartment.district && apartment.district !== '—' && (
               <Badge variant="outline" className="gap-1">
                 <MapPin className="h-3 w-3" />

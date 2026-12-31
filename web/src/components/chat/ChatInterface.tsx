@@ -7,9 +7,9 @@ import { Badge } from '@/components/ui/Badge';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import { Avatar } from '@/components/ui/Avatar';
 import { Card, CardContent } from '@/components/ui/Card';
-import { api, parseNaturalLanguage, filtersToQueryString, getSuggestions } from '@/lib/api';
+import { api, filtersToQueryString, getSuggestions } from '@/lib/api';
 import type { ChatResponse, ChatMessage, SearchFilters, Apartment } from '@/types';
-import { cn, formatPrice, formatArea, getSourceColor, generateId, getRelativeTime, pluralVariants } from '@/lib/utils';
+import { cn, formatPrice, formatArea, formatRoomsShort, getSourceColor, generateId, getRelativeTime, pluralVariants } from '@/lib/utils';
 import { useHistoryStore } from '@/lib/stores';
 
 interface ChatInterfaceProps {
@@ -24,7 +24,7 @@ const WELCOME_MESSAGES = [
 ];
 
 const THINKING_MESSAGES = [
-  'Ищу по базам ДомКлик, M2.ru, Циан, Авито, Дом.РФ...',
+  'Опрашиваю доступные площадки...',
   'Анализирую объявления...',
   'Фильтрую по твоим критериям...',
   'Почти готово!',
@@ -37,8 +37,11 @@ export function ChatInterface({ onSearchResults, onViewModeChange }: ChatInterfa
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(true);
   const [thinkingIndex, setThinkingIndex] = useState(0);
+  const [listening, setListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<any>(null);
   const { add: addHistory } = useHistoryStore();
 
   // Initialize welcome messages
@@ -53,6 +56,51 @@ export function ChatInterface({ onSearchResults, onViewModeChange }: ChatInterfa
       setMessages(welcome);
     }
   }, [messages.length]);
+
+  // Останавливаем распознавание речи при размонтировании
+  useEffect(() => () => {
+    try { recognitionRef.current?.stop(); } catch { /* ignore */ }
+  }, []);
+
+  // Голосовой ввод (Web Speech API)
+  const startVoice = () => {
+    if (isLoading) return;
+    if (listening) {
+      try { recognitionRef.current?.stop(); } catch { /* ignore */ }
+      return;
+    }
+    const w = window as any;
+    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SR) {
+      setVoiceNote('Голосовой ввод не поддерживается в этом браузере');
+      return;
+    }
+    try {
+      const rec = new SR();
+      rec.lang = 'ru-RU';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onstart = () => { setListening(true); setVoiceNote(''); };
+      rec.onend = () => { setListening(false); recognitionRef.current = null; };
+      rec.onerror = (e: any) => {
+        setListening(false);
+        setVoiceNote(
+          e?.error === 'not-allowed'
+            ? 'Доступ к микрофону запрещён'
+            : 'Не удалось распознать голос'
+        );
+      };
+      rec.onresult = (ev: any) => {
+        const text = ev?.results?.[0]?.[0]?.transcript || '';
+        if (text) setInput((prev) => (prev ? `${prev} ${text}` : text));
+      };
+      recognitionRef.current = rec;
+      rec.start();
+    } catch {
+      setListening(false);
+      setVoiceNote('Не удалось запустить голосовой ввод');
+    }
+  };
 
   // Scroll to bottom
   const scrollToBottom = useCallback(() => {
@@ -88,18 +136,18 @@ export function ChatInterface({ onSearchResults, onViewModeChange }: ChatInterfa
     }
   }, [input]);
 
-  const handleSend = async () => {
-    if (!input.trim() || isLoading) return;
+  const handleSend = async (override?: string) => {
+    const query = (override ?? input).trim();
+    if (!query || isLoading) return;
 
     const userMessage: ChatMessage = {
       id: generateId(),
-      text: input.trim(),
+      text: query,
       fromUser: true,
       timestamp: new Date(),
     };
 
     setMessages((prev) => [...prev, userMessage]);
-    const query = input.trim();
     setInput('');
     setIsLoading(true);
     setThinkingIndex(0);
@@ -117,6 +165,7 @@ export function ChatInterface({ onSearchResults, onViewModeChange }: ChatInterfa
         fromUser: false,
         timestamp: new Date(),
         apartments: response.items,
+        totalCount: response.totalCount,
         filters: response.filters,
       };
 
@@ -143,8 +192,7 @@ export function ChatInterface({ onSearchResults, onViewModeChange }: ChatInterfa
   };
 
   const handleSuggestionClick = (suggestion: string) => {
-    setInput(suggestion);
-    handleSend();
+    handleSend(suggestion);
   };
 
   const handleCopyFilters = (filters: SearchFilters) => {
@@ -207,7 +255,7 @@ export function ChatInterface({ onSearchResults, onViewModeChange }: ChatInterfa
                             <span className="font-bold text-primary whitespace-nowrap">{formatPrice(apt.price)}</span>
                           </div>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                            <Badge variant="outline" className="px-2 py-0.5">{apt.rooms}-к</Badge>
+                            <Badge variant="outline" className="px-2 py-0.5">{formatRoomsShort(apt.rooms)}</Badge>
                             <span>{formatArea(apt.area)}</span>
                             <span>•</span>
                             <Badge variant={getSourceColor(apt.source).includes('blue') ? 'info' : getSourceColor(apt.source).includes('green') ? 'success' : 'outline'} className="px-2 py-0.5">
@@ -217,7 +265,7 @@ export function ChatInterface({ onSearchResults, onViewModeChange }: ChatInterfa
                           </div>
                         </motion.div>
                       ))}
-                      {message.apartments.length > 3 && (
+                      {(message.totalCount ?? message.apartments.length) > 3 && (
                         <Button
                           variant="ghost"
                           size="sm"
@@ -225,7 +273,7 @@ export function ChatInterface({ onSearchResults, onViewModeChange }: ChatInterfa
                           onClick={() => onViewModeChange?.('catalog')}
                         >
                           <ArrowUpRight className="h-4 w-4 mr-1" />
-                          Показать все {message.apartments.length} {pluralVariants(message.apartments.length)}
+                          Показать все {message.totalCount ?? message.apartments.length} {pluralVariants(message.totalCount ?? message.apartments.length)}
                         </Button>
                       )}
                     </div>
@@ -236,7 +284,7 @@ export function ChatInterface({ onSearchResults, onViewModeChange }: ChatInterfa
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {message.filters.rooms !== null && message.filters.rooms !== undefined && (
                         <Badge variant="secondary" className="px-2 py-0.5">
-                          {message.filters.rooms === 0 ? 'Студия' : `${message.filters.rooms}-к`}
+                          {formatRoomsShort(message.filters.rooms)}
                         </Badge>
                       )}
                       {message.filters.maxPrice && (
@@ -331,17 +379,22 @@ export function ChatInterface({ onSearchResults, onViewModeChange }: ChatInterfa
             <Button
               variant="ghost"
               size="icon"
-              className="absolute right-2 bottom-2 h-9 w-9 text-muted-foreground hover:text-primary"
-              onClick={() => { /* Voice input placeholder */ }}
+              className={cn(
+                'absolute right-2 bottom-2 h-9 w-9 text-muted-foreground hover:text-primary',
+                listening && 'text-red-500 hover:text-red-500 animate-pulse'
+              )}
+              onClick={startVoice}
               disabled={isLoading}
-              aria-label="Голосовой ввод"
+              aria-label={listening ? 'Остановить голосовой ввод' : 'Голосовой ввод'}
+              aria-pressed={listening}
+              title={listening ? 'Идёт запись — нажмите, чтобы остановить' : 'Голосовой ввод'}
             >
               <Mic className="h-5 w-5" />
             </Button>
           </div>
           <Button
             size="lg"
-            onClick={handleSend}
+            onClick={() => handleSend()}
             disabled={!input.trim() || isLoading}
             className="h-11"
             aria-label="Отправить"
@@ -349,8 +402,13 @@ export function ChatInterface({ onSearchResults, onViewModeChange }: ChatInterfa
             <Send className="h-5 w-5" />
           </Button>
         </div>
+        {voiceNote && (
+          <p className="text-center text-xs text-amber-600 dark:text-amber-400 mt-1" role="status">
+            {voiceNote}
+          </p>
+        )}
         <p className="text-center text-xs text-muted-foreground mt-2">
-          Поиск по ДомКлик, M2.ru, Циан, Авито, Дом.РФ •{' '}
+          Опрос площадок: ДомКлик, M2.ru, Циан, Авито, Дом.РФ (часть источников может быть недоступна из-за антибот-защиты) •{' '}
           <span className="flex inline-items-center gap-1">
             <Sparkles className="h-3 w-3 text-primary" />
             ИИ-парсинг естественного языка

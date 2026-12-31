@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { CardContent } from '@/components/ui/Card';
 import { ScrollArea } from '@/components/ui/ScrollArea';
-import { formatPrice, formatArea, formatRooms, formatDateRu, getSourceColor, cn } from '@/lib/utils';
+import { formatPrice, formatArea, formatFloor, formatRooms, formatDateRu, getSourceColor, cn } from '@/lib/utils';
 import type { Apartment } from '@/types';
 import { useFavoritesStore } from '@/lib/stores';
 
@@ -28,6 +28,7 @@ export function ApartmentModal({ apartment, isOpen, onClose }: ApartmentModalPro
   const favorite = apartment ? isFavorite(apartment.url) : false;
   const pricePerMeter = apartment?.pricePerMeter || (apartment && apartment.area > 0 ? Math.round(apartment.price / apartment.area) : 0);
   const SourceIcon: React.ComponentType<{ className?: string }> = apartment ? (sourceIcons[apartment.source] || MapPin) : MapPin;
+  const floorLabel = apartment ? formatFloor(apartment.floor, apartment.totalFloors) : '';
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -95,7 +96,7 @@ export function ApartmentModal({ apartment, isOpen, onClose }: ApartmentModalPro
               <div>
                 <Badge variant="secondary" className="px-3 py-1.5 text-base gap-2">
                   <Layers className="h-4 w-4" />
-                  {apartment.rooms === 0 ? 'Квартира-студия' : `${apartment.rooms}-комнатная квартира`}
+                  {formatRooms(apartment.rooms)}
                 </Badge>
                 {apartment.district !== '—' && (
                   <Badge variant="outline" className="ml-2 mt-2 px-3 py-1.5 bg-white/90 dark:bg-slate-900/90 backdrop-blur">
@@ -146,9 +147,9 @@ export function ApartmentModal({ apartment, isOpen, onClose }: ApartmentModalPro
 
               {/* Key specs grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <SpecItem icon={<Home className="h-5 w-5" />} label="Площадь" value={formatArea(apartment.area)} />
-                <SpecItem icon={<Layers className="h-5 w-5" />} label="Этаж" value={`${apartment.floor} / ${apartment.totalFloors}`} />
-                <SpecItem icon={<Building2 className="h-5 w-5" />} label="Комнат" value={apartment.rooms === 0 ? 'Студия' : `${apartment.rooms}`} />
+                <SpecItem icon={<Home className="h-5 w-5" />} label="Площадь" value={apartment.areaMax && apartment.areaMax > apartment.area ? `${apartment.area}–${apartment.areaMax} м²` : formatArea(apartment.area)} />
+                <SpecItem icon={<Layers className="h-5 w-5" />} label="Этаж" value={floorLabel || '—'} />
+                <SpecItem icon={<Building2 className="h-5 w-5" />} label="Комнат" value={apartment.rooms == null ? '—' : apartment.rooms === 0 ? 'Студия' : `${apartment.rooms}`} />
                 <SpecItem icon={<Calendar className="h-5 w-5" />} label="Источник" value={apartment.source} />
                 {(apartment.updatedAt || apartment.publishedAt) && (
                   <SpecItem

@@ -39,7 +39,7 @@ object ListingScraper {
         val (domRf, m2, domclick) = jobs.awaitAll()
         val all = domRf + m2 + domclick
         when {
-            all.isEmpty() -> ScrapeOut(emptyList(), "Площадки не ответили (анти-бот защита или сеть). Использую локальную базу.")
+            all.isEmpty() -> ScrapeOut(emptyList(), "Площадки не ответили (анти-бот защита или сеть). Попробуйте обновить позже.")
             else -> ScrapeOut(all, "Загружено объявлений с площадок: ${all.size}")
         }
     }
@@ -70,13 +70,23 @@ object ListingScraper {
             val area = (listing.opt("total_area") as? Number)?.toDouble()
                 ?: (listing.optJSONObject("total_area")?.optDouble("value") ?: 0.0)
             val price = (listing.opt("price") as? Number)?.toLong() ?: 0L
-            val rooms = (listing.opt("room") as? Number)?.toInt() ?: 1
-            val address = listing.optJSONObject("address")?.optString("title")
-                ?: listing.optString("address").ifBlank { "г. Новосибирск" }
-            val url = listing.optString("url").ifBlank { "https://api.domrf.ru/v1/listings" }
+            val roomsRaw = listing.opt("room") ?: listing.opt("rooms")
+            val rooms = when (roomsRaw) {
+                is Number -> roomsRaw.toInt()
+                is String -> roomsRaw.toIntOrNull()
+                    ?: if (roomsRaw.contains("студ", ignoreCase = true)) 0 else -1
+                else -> -1
+            }
+            if (rooms < 0) continue // комнатность неизвестна — не выдумываем
+            val floor = (listing.opt("floor") as? Number)?.toInt() ?: 0
+            val totalFloors = (listing.opt("total_floors") as? Number)?.toInt() ?: 0
+            val address = listing.optJSONObject("address")?.optString("title")?.ifBlank { null }
+                ?: listing.optString("address").ifBlank { "Адрес не указан" }
+            val url = listing.optString("url").ifBlank { listing.optString("link") }
+            val description = listing.optString("description").ifBlank { "Описание не указано" }
             if (price > 0 && area > 0) {
-                out += Apartment(0, "Дом.РФ", rooms, "—", address, price, area, 1, 10,
-                    "Объявление с открытого API Дом.РФ", emptyList(), url, System.currentTimeMillis())
+                out += Apartment(0, "Дом.РФ", rooms, "—", address, price, area, floor, totalFloors,
+                    description, emptyList(), url, System.currentTimeMillis())
             }
         }
         out
@@ -142,14 +152,15 @@ object ListingScraper {
         val rooms = runCatching {
             (n.opt("numberOfRooms") as? Number)?.toInt()
                 ?: (n.optJSONObject("numberOfRooms")?.optDouble("value"))?.toInt()
-                ?: 1
-        }.getOrDefault(1)
+                ?: -1
+        }.getOrDefault(-1)
+        if (rooms < 0) return null // комнатность неизвестна — не выдумываем
         val address = n.optString("address").ifBlank {
             n.optJSONObject("address")?.optString("streetAddress").orEmpty()
-        }.ifBlank { "г. Новосибирск" }
+        }.ifBlank { "Адрес не указан" }
         val url = n.optString("url").ifBlank { pageUrl }
-        return Apartment(0, source, rooms, "—", address, price, area, 1, 10,
-            n.optString("description").take(160).ifBlank { "Объявление с $source" },
+        return Apartment(0, source, rooms, "—", address, price, area, 0, 0,
+            n.optString("description").take(160).ifBlank { "Описание не указано" },
             emptyList(), url, System.currentTimeMillis())
     }
 }

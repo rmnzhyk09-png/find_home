@@ -25,8 +25,10 @@ function sourceErrorLabel(error?: string): string {
   if (!e) return 'нет данных';
   if (/капч|captcha|антибот|too-many|429|439|firewall/.test(e)) return 'защита от ботов';
   if (/fetch failed|timeout|abort|enotfound|econn|network/.test(e)) return 'недоступен';
+  if (/не поддерживается|не найден/.test(e)) return 'нет для этого города';
+  if (/регион не настроен/.test(e)) return 'регион не настроен';
   if (/http 5\d\d/.test(e)) return 'ошибка сервера';
-  return 'временно недоступен';
+  return 'недоступен';
 }
 
 export function FilterPanel({ 
@@ -134,7 +136,7 @@ export function FilterPanel({
                 <label className="block text-sm font-medium mb-2">Город</label>
                 <select
                   value={filters.city || 'novosibirsk'}
-                  onChange={(e) => updateFilter('city', e.target.value)}
+                  onChange={(e) => onChange({ ...filters, city: e.target.value, district: null })}
                   className="w-full h-10 rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   {RU_CITIES.map(city => (
@@ -225,17 +227,23 @@ export function FilterPanel({
           >
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-2">Район</label>
-                <select
-                  value={filters.district || ''}
-                  onChange={(e) => updateFilter('district', e.target.value || null)}
-                  className="w-full h-10 rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <option value="">Любой район</option>
-                  {NSK_DISTRICTS.map(d => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
-                </select>
+                <label className="block text-sm font-medium mb-2">Район (Новосибирск)</label>
+                {(!filters.city || filters.city === 'novosibirsk') ? (
+                  <select
+                    value={filters.district || ''}
+                    onChange={(e) => updateFilter('district', e.target.value || null)}
+                    className="w-full h-10 rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <option value="">Любой район</option>
+                    {NSK_DISTRICTS.map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="text-xs text-muted-foreground rounded-lg border border-dashed px-3 py-2.5">
+                    Список районов пока доступен только для Новосибирска — в других городах фильтруйте по ключевым словам.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -274,10 +282,10 @@ export function FilterPanel({
           </FilterSection>
         </ScrollArea>
 
-        {/* Mobile apply button */}
+        {/* Mobile close button (фильтры применяются сразу при изменении) */}
         <div className="lg:hidden p-4 border-t bg-background/95 backdrop-blur sticky bottom-0">
           <Button className="w-full" onClick={onToggle}>
-            Применить фильтры
+            Готово
           </Button>
         </div>
       </motion.aside>

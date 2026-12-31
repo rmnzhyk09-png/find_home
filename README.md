@@ -19,12 +19,13 @@
   - `api/` — Vercel serverless-функции:
     - `GET /api/parse?city=&rooms=&minPrice=&maxPrice=` — оригинальный роут (проверяйте `res used` своей интеграции), формат ответа `{items, sources, count, filters, fetchedAt, cached}`.
     - `GET /api/search` — то же, но расширенные фильтры (`minArea`, `maxArea`, `district`, `keywords`).
-    - `POST /api/chat` — NLP-парсер сообщения (`двушка до 5 млн в центре, рядом школа`), расширен словарём из legacy (`нск/мск/спб/екб`, «не в центре», инфраструктура: метро/школа/парк...).
+    - `POST /api/chat` — NLP-парсер сообщения (`двушка до 5 млн в центре, рядом школа`), расширен словарём старой vanilla-версии (`нск/мск/спб/екб`, «не в центре», инфраструктура: метро/школа/парк...).
     - `GET /api/sources`, `GET /api/health`.
     - `GET /api/diag?city=novosibirsk` — диагностика доступности источников с рантайма (ok/count/error/время/пример).
   - `api/_lib/parser.js` — единая библиотека парсеров (Все api-роуты импортируют отсюда); провайдеры Циан / ДомКлик (SEARCH_BFF) / Авито — в `api/_lib/providers/`.
-  - `legacy/` — старый vanilla-фронт (index.html + js/app.js + css), сохранён для истории и как справочник словаря NLP.
   - Локально: `npm i && npm run dev` (Vite на :3000; API через `vercel dev`). Сборка: `npm run build` → `dist/`.
   - Env (опционально): см. `web/.env.example`.
-- `android/` — Android-приложение (Kotlin + Compose): роль-плей локальный парсер, каталог 2-му с builder flow, избранное, история, SQLite-база, ViewModel архитектура.
+  - В репозитории нет демо-базы и захардкоженных объявлений: выдача приходит только из парсеров площадок.
+- `android/` — Android-приложение (Kotlin + Compose): локальный разбор запросов, каталог, избранное, история, SQLite-база, ViewModel архитектура.
+  - Стартовая база пустая — объявления подгружаются парсером площадок (демо-данных нет).
   - Сборка: `gradlew.bat :app:assembleDebug` (JDK 17+, Android SDK).

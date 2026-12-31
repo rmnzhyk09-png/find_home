@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent } from '@/components/ui/Card';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import { ApartmentCard } from '@/components/apartment/ApartmentCard';
-import { formatPrice, formatArea, cn } from '@/lib/utils';
+import { formatPrice, formatArea, formatRoomsShort, cn } from '@/lib/utils';
 import { useFavoritesStore } from '@/lib/stores';
 import type { Apartment } from '@/types';
 
@@ -97,12 +97,22 @@ function FavoriteItem({ item, onOpen, onRemove }: { item: { id: string; apartmen
       <CardContent className="p-3">
         <div className="flex gap-3">
           <div className="relative w-20 h-20 flex-shrink-0 rounded-lg bg-primary/10 overflow-hidden">
-            <div className="absolute inset-0 flex items-center justify-center text-primary/50">
-              <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </div>
+            {apartment.images && apartment.images.length > 0 ? (
+              <img
+                src={apartment.images[0]}
+                alt={apartment.address}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center text-primary/50">
+                <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </div>
+            )}
           </div>
 
           <div className="flex-1 min-w-0">
@@ -114,7 +124,7 @@ function FavoriteItem({ item, onOpen, onRemove }: { item: { id: string; apartmen
             </div>
             
             <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-              <Badge variant="outline" className="px-2 py-0.5">{apartment.rooms}-к</Badge>
+              <Badge variant="outline" className="px-2 py-0.5">{formatRoomsShort(apartment.rooms)}</Badge>
               <span>{formatArea(apartment.area)}</span>
               <span>•</span>
               <span className="font-semibold text-foreground">{formatPrice(apartment.price)}</span>

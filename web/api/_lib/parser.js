@@ -85,8 +85,9 @@ function districtOf(addr, fallbackDistrict) {
 }
 
 // ---------- Реестр городов (глобальный поиск) ----------
-// Сл_unique M2-слаги проверены живьём против m2.ru (200/404).
-// cian — поддомен www.cian.ru; domrf — регион (если известен, иначе env).
+// m2 — слаг города на m2.ru (транслитерация; проверены выборочно, не все 58).
+// cian — поддомен www.cian.ru (если не задан, берётся m2-слаг); domrf — ID региона
+// на дом.рф (в CITY_DB не заполнен — задаётся через env DOMRF_REGION_ID).
 const CITY_DB = {
   moscow: { name: "Москва", m2: "moskva", cian: "www" },
   spb: { name: "Санкт-Петербург", m2: "sankt-peterburg", cian: "www" },
@@ -214,8 +215,12 @@ async function fetchJson(url, timeout = 12000) {
 // Внимание: DNS хоста api.domrf.ru нестабилен — источник может просто недоступен.
 async function parseDomRf(out, sources, city) {
   try {
-    const regionId =
-      Number(process.env.DOMRF_REGION_ID) || (cityInfo(city) || {}).domrf || 7;
+    const info = cityInfo(city) || {};
+    const regionId = Number(process.env.DOMRF_REGION_ID) || info.domrf || null;
+    if (!regionId) {
+      sources["Дом.РФ"] = { ok: false, error: "регион не настроен (DOMRF_REGION_ID)" };
+      return;
+    }
     const data = await fetchJson(
       `https://api.domrf.ru/v1/listings?limit=30&search_region=${regionId}`
     );
@@ -238,7 +243,13 @@ async function parseDomRf(out, sources, city) {
 function normalizeDomRf(l, city) {
   const price = num(l.price) || num(l.cost);
   const area = num(l.total_area) || num(l.area);
-  const rooms = num(l.room) || num(l.rooms) || 1;
+  const roomsRaw = l.room ?? l.rooms;
+  const rooms =
+    roomsRaw == null || roomsRaw === ""
+      ? null
+      : typeof roomsRaw === "string" && /студ/i.test(roomsRaw)
+        ? 0
+        : num(roomsRaw);
   if (price <= 0 || area <= 0) return null;
   const addr =
     typeof l.address === "object"
@@ -251,10 +262,10 @@ function normalizeDomRf(l, city) {
     address: addr || cityName(city),
     price,
     area,
-    floor: num(l.floor) || 1,
-    totalFloors: num(l.total_floors) || 10,
-    description: l.description || "Объявление с Дом.РФ",
-    features: ["новостройка"],
+    floor: num(l.floor) || 0,
+    totalFloors: num(l.total_floors) || 0,
+    description: l.description || "Описание не указано",
+    features: Array.isArray(l.features) ? l.features.map(String).slice(0, 6) : [],
     url: l.url || l.link || "https://дом.рф/",
   };
 }
@@ -267,6 +278,7 @@ async function parseM2(out, sources, city) {
     return;
   }
   const url = `https://m2.ru/${slug}/novostroyki/`;
+  const cityLabel = cityName(city);
   try {
     const html = await fetchText(url);
     const cards = html.split(/NewBuildingSerpSnippet__borderWrapper/).slice(1);
@@ -304,39 +316,29 @@ async function parseM2(out, sources, city) {
           district: "—",
           address: address || titleDesk,
           price: minPrice,
-          area: Math.max(minArea, Math.min(maxArea, minArea + 10)) || minArea,
-          floor: 1,
-          totalFloors: 10,
-          description: `${titleDesk}, от ${minPrice} ₽ (комп. ${rooms}-комн.)` + (cls ? `, класс ${cls}` : ""),
+          // В карточке M2 указан диапазон площадей; берём реальную нижнюю границу,
+          // верхнюю сохраняем отдельно (floor/totalFloors в карточке ЖК отсутствуют).
+          area: minArea,
+          areaMax: maxArea > minArea ? maxArea : undefined,
+          floor: 0,
+          totalFloors: 0,
+          description:
+            `${titleDesk}, ${rooms === 0 ? "студии" : rooms + "-комн."}: ${minArea}–${maxArea} м², от ${minPrice} ₽` +
+            (cls ? `, класс ${cls}` : ""),
           features: ["новостройка"].concat(cls ? ["класс: " + cls] : []),
           url: link,
+          _city: cityLabel,
         };
       });
 
-      const basePrice = pick(clean, /от\s*([\d.,]+\s*млн)\s*₽/, 1);
-      if (offers.length === 0 && basePrice) {
-        offers.push({
-          source: "M2.ru",
-          rooms: 1,
-          district: "—",
-          address: address || titleDesk,
-          price: parseFloat(basePrice.replace(",", ".")) * 1000000,
-          area: 40,
-          floor: 1,
-          totalFloors: 10,
-          description: `${titleDesk} — уточняйте планировки` + (cls ? `, класс ${cls}` : ""),
-          features: ["новостройка"].concat(cls ? ["класс: " + cls] : []),
-          url: link,
-        });
-      }
-
       for (const o of offers) {
-        if (o && o.price > 0) {
+        if (o && o.price > 0 && o.area > 0) {
           out.push(o);
           added++;
         }
       }
     }
+    if (added === 0) throw new Error("в ответе M2 не найдено предложений");
     sources["M2.ru"] = { ok: true, count: added };
   } catch (e) {
     sources["M2.ru"] = { ok: false, error: e.message };
@@ -365,9 +367,8 @@ async function parseAvito(out, sources, city) {
 }
 
 // Универсальный JSON-LD парсер (ДомКлик и др.)
-let ldCity = "";
 async function parseJsonLd(source, url, out, sources, city) {
-  ldCity = city || "";
+  const cityLabel = city || "";
   try {
     const html = await fetchText(url);
     const matches = html.matchAll(
@@ -379,7 +380,7 @@ async function parseJsonLd(source, url, out, sources, city) {
       if (!trimmed.includes("@type")) continue;
       try {
         const obj = JSON.parse(trimmed);
-        for (const apt of extractApts(obj, source, url)) {
+        for (const apt of extractApts(obj, source, url, cityLabel)) {
           out.push(apt);
           added++;
         }
@@ -391,7 +392,7 @@ async function parseJsonLd(source, url, out, sources, city) {
   }
 }
 
-function extractApts(obj, source, pageUrl) {
+function extractApts(obj, source, pageUrl, currentCity) {
   const nodes = [];
   walk(obj, nodes);
   return nodes
@@ -402,7 +403,7 @@ function extractApts(obj, source, pageUrl) {
         t.includes("product") || t.includes("realestate")
       );
     })
-    .map((n) => normalizeLd(n, source, pageUrl, ldCity))
+    .map((n) => normalizeLd(n, source, pageUrl, currentCity))
     .filter(Boolean)
     .slice(0, 30);
 }
@@ -428,7 +429,13 @@ function normalizeLd(n, source, pageUrl, currentCity) {
   }
   if (price <= 0) price = num(n.price);
   if (price <= 0 || area <= 0) return null;
-  const rooms = num(n.numberOfRooms) || 1;
+  let rooms = null;
+  if (n.numberOfRooms != null) {
+    if (typeof n.numberOfRooms === "string" && /студ/i.test(n.numberOfRooms)) rooms = 0;
+    else if (typeof n.numberOfRooms === "object" && n.numberOfRooms.value != null)
+      rooms = num(n.numberOfRooms.value);
+    else rooms = num(n.numberOfRooms);
+  }
   const addr =
     (typeof n.address === "string"
       ? n.address
@@ -440,9 +447,9 @@ function normalizeLd(n, source, pageUrl, currentCity) {
     address: addr || cityName(currentCity || ""),
     price,
     area,
-    floor: 1,
-    totalFloors: 10,
-    description: (n.description || "").slice(0, 160) || `Объявление с ${source}`,
+    floor: num(n.floorLevel) || num(n.floor) || 0,
+    totalFloors: num(n.numberOfFloors) || num(n.building?.numberOfFloors) || 0,
+    description: (n.description || "").slice(0, 160) || "Описание не указано",
     features: [],
     url: n.url || pageUrl,
   };
@@ -457,7 +464,7 @@ function filterResults(items, filters) {
       filters.rooms !== null &&
       filters.rooms !== undefined &&
       filters.rooms !== "" &&
-      Number(a.rooms) !== Number(filters.rooms)
+      (a.rooms == null || Number(a.rooms) !== Number(filters.rooms))
     )
       return false;
     if (filters.minPrice && a.price < filters.minPrice) return false;

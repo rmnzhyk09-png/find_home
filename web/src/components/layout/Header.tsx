@@ -1,45 +1,30 @@
 import { motion } from 'framer-motion';
-import { Menu, Search, Heart, History, Sun, Moon, Monitor, ChevronDown, Sparkles } from 'lucide-react';
+import { Search, Heart, History, Sun, Moon, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { Avatar } from '@/components/ui/Avatar';
-import { useUIStore, useTheme } from '@/lib/stores';
+import { useTheme } from '@/lib/stores';
 import { cn } from '@/lib/utils';
 
 interface HeaderProps {
-  onMenuClick: () => void;
   viewMode: 'chat' | 'catalog' | 'favorites' | 'history';
   onViewModeChange: (mode: 'chat' | 'catalog' | 'favorites' | 'history') => void;
-  sidebarOpen: boolean;
-  onToggleSidebar: () => void;
   favoritesCount: number;
 }
 
 const NAV_ITEMS = [
-  { id: 'chat', label: 'Чат', icon: Sparkles, shortcut: '⌘1' },
-  { id: 'catalog', label: 'Каталог', icon: Search, shortcut: '⌘2' },
-  { id: 'favorites', label: 'Избранное', icon: Heart, shortcut: '⌘3' },
-  { id: 'history', label: 'История', icon: History, shortcut: '⌘4' },
+  { id: 'chat', label: 'Чат', icon: Sparkles },
+  { id: 'catalog', label: 'Каталог', icon: Search },
+  { id: 'favorites', label: 'Избранное', icon: Heart },
+  { id: 'history', label: 'История', icon: History },
 ] as const;
 
-export function Header({ 
-  onMenuClick, 
-  viewMode, 
-  onViewModeChange, 
-  sidebarOpen, 
-  onToggleSidebar,
-  favoritesCount 
-}: HeaderProps) {
+export function Header({ viewMode, onViewModeChange, favoritesCount }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
 
   return (
     <header className="sticky top-0 z-30 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b">
       <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
-        {/* Left: Menu + Logo */}
+        {/* Left: Logo */}
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={onMenuClick} className="lg:hidden" aria-label="Меню">
-            <Menu className="h-5 w-5" />
-          </Button>
-          
           <motion.button
             onClick={() => onViewModeChange('chat')}
             className="flex items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-muted transition-colors"
@@ -81,9 +66,8 @@ export function Header({
           })}
         </nav>
 
-        {/* Right: Theme toggle + Sidebar toggle */}
+        {/* Right: Theme toggle */}
         <div className="flex items-center gap-2">
-          {/* Theme toggle */}
           <Button
             variant="ghost"
             size="icon"
@@ -94,20 +78,6 @@ export function Header({
             <Sun className="h-5 w-5 rotate-0 scale-100 transition-transform dark:-rotate-90 dark:scale-0" />
             <Moon className="h-5 w-5 absolute rotate-90 scale-0 transition-transform dark:rotate-0 dark:scale-100" />
           </Button>
-
-          {/* Sidebar toggle (desktop) */}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onToggleSidebar}
-            aria-label={sidebarOpen ? 'Скрыть панель' : 'Показать панель'}
-            className="hidden lg:flex"
-          >
-            <Monitor className={cn('h-5 w-5 transition-transform', sidebarOpen && 'rotate-180')} />
-          </Button>
-
-          {/* Mobile avatar placeholder */}
-          <Avatar size="sm" fallback="Вы" className="hidden sm:flex" />
         </div>
       </div>
 

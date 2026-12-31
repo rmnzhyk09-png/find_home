@@ -148,7 +148,7 @@ function HistoryItem({ item, onSearch, onRemove }: { item: { id: string; query: 
 
 function formatFilter(key: string, value: any): string {
   switch (key) {
-    case 'rooms': return `${value}-к`;
+    case 'rooms': return value === 0 ? 'Студия' : `${value}-к`;
     case 'maxPrice': return `до ${(value / 1e6).toFixed(1)}М`;
     case 'minPrice': return `от ${(value / 1e6).toFixed(1)}М`;
     case 'minArea': return `от ${value}м²`;

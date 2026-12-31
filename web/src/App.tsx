@@ -26,9 +26,7 @@ function Shell() {
     : 'chat';
 
   const viewMode = useUIStore((s) => s.viewMode);
-  const sidebarOpen = useUIStore((s) => s.sidebarOpen);
   const setViewMode = useUIStore((s) => s.setViewMode);
-  const toggleSidebar = useUIStore((s) => s.toggleSidebar);
 
   // URL -> store (один раз при смене пути)
   React.useEffect(() => {
@@ -42,7 +40,6 @@ function Shell() {
 
   const [filters, setFilters] = useState<SearchFilters>({});
   const [trackResults, setTrackResults] = useState(false); // включаем поиск после первого запроса
-  const [results, setResults] = useState<Apartment[]>([]);
   const [selected, setSelected] = useState<Apartment | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [catalogView, setCatalogView] = useState<'grid' | 'list'>('grid');
@@ -53,12 +50,12 @@ function Shell() {
     if (activeMode === 'catalog' && !trackResults) setTrackResults(true);
   }, [activeMode, trackResults]);
 
-  const apartments: Apartment[] = results.length > 0 ? results : data?.items || [];
+  const apartments: Apartment[] = data?.items || [];
 
   const hasActiveFilters = useMemo(
     () =>
       !!((filters.rooms !== null && filters.rooms !== undefined) || filters.minPrice || filters.maxPrice ||
-        filters.minArea || filters.maxArea || filters.district ||
+        filters.minArea || filters.maxArea || filters.district || filters.city ||
         (filters.keywords && filters.keywords.length > 0)),
     [filters]
   );
@@ -70,13 +67,11 @@ function Shell() {
 
   const handleSearch = (next: SearchFilters) => {
     setFilters(next);
-    setResults([]);
     setTrackResults(true);
   };
 
   const resetFilters = () => {
     setFilters({});
-    setResults([]);
   };
 
   const emptyResults = apartments.length === 0 && !isLoading;
@@ -84,11 +79,8 @@ function Shell() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Header
-        onMenuClick={toggleSidebar}
         viewMode={(viewMode as AppViewMode) ?? activeMode}
         onViewModeChange={handleViewModeChange}
-        sidebarOpen={sidebarOpen}
-        onToggleSidebar={toggleSidebar}
         favoritesCount={favoritesCount}
       />
 
@@ -96,8 +88,6 @@ function Shell() {
         {viewMode === 'chat' && (
           <ChatInterface
             onSearchResults={(resp) => {
-              setResults([]);
-              setFilters(resp.filters || {});
               handleSearch(resp.filters || {});
             }}
             onViewModeChange={(mode) => handleViewModeChange(mode)}
@@ -135,7 +125,6 @@ function Shell() {
             <ResultsGrid
               apartments={apartments}
               isLoading={isLoading}
-              filters={filters}
               onOpenModal={setSelected}
               onToggleFavorite={(a) => toggleFavorite(a)}
               isFavorite={(url) => isFavorite(url)}

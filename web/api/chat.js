@@ -1,6 +1,6 @@
 /**
  * POST /api/chat  {message, city?} -> {response, filters, items, totalCount, count, sources, fetchedAt, cached}
- * NLP-фильтры: база из бэка KvartiraPro, расширенная словарём старого web/public/js/app.js:
+ * NLP-фильтры: база из бэка KvartiraPro, расширенная словарём старой vanilla-версии:
  *   - города и сленг (нск, мск, спб, еКБ, питер...),
  *   - «двушка/трёшка/однушка/студия»,
  *   - excludeDistrict («не в центре», «не центр»),
@@ -16,7 +16,7 @@ const {
 } = require("./_lib/parser");
 const { llmEnabled, llmModel, chatComplete, extractJSON } = require("./_lib/llm");
 
-// ---------- Города: основа из CITY_DB + сленг (из legacy app.js) ----------
+// ---------- Города: основа из CITY_DB + сленг (из старой vanilla-версии) ----------
 const CITIES = Object.entries(CITY_DB).map(([slug, v]) => [v.name.toLowerCase(), v.name, slug]);
 // сленг и альтернативные написания
 const CITY_SLANG = [
@@ -68,14 +68,14 @@ function parseNaturalLanguage(text) {
   const lower = (text || "").toLowerCase();
   const filters = {};
 
-  // Комнаты (регэксп из KvartiraPro + сленг из legacy); позже — старше приоритет: студия(0) → 4
+  // Комнаты (регэксп из KvartiraPro + сленг старой версии); позже — старше приоритет: студия(0) → 4
   if (/студи/.test(lower)) filters.rooms = 0;
   else if (/однуш|1-?комнат/.test(lower)) filters.rooms = 1;
   if (/двушк|2-?комнат/.test(lower)) filters.rooms = 2;
   if (/тр[её]шк|тр[её]х-?комнат|3-?комнат/.test(lower)) filters.rooms = 3;
   if (/четыр[её]х|4-?комнат/.test(lower)) filters.rooms = 4;
 
-  // Цена (KvartiraPro + «бюджет N млн» из legacy)
+  // Цена (KvartiraPro + «бюджет N млн» из старой версии)
   const priceMatch = lower.match(
     /(?:до|макс|максимум|не\s+более|бюджет)\s*(\d+(?:[.,]\d+)?)\s*(?:млн|млн\.|миллион|тыс|тыс\.|к\b|k\b)/
   );
@@ -243,9 +243,9 @@ async function generateResponseLLM(filters, items, city) {
   if (!llmEnabled()) return null;
   const listing = items.slice(0, 10).map(
     (a, i) =>
-      `${i + 1}) ${a.rooms}-комн., ${a.area} м², ${a.district}, ${a.address} — от ${(
-        a.price / 1e6
-      ).toFixed(2)} млн ₽ [${a.source}]`
+      `${i + 1}) ${a.rooms == null ? "комнатность не указана" : a.rooms === 0 ? "студия" : a.rooms + "-комн."}, ${
+        a.area > 0 ? a.area + " м²" : "площадь не указана"
+      }, ${a.district}, ${a.address} — ${(a.price / 1e6).toFixed(2)} млн ₽ [${a.source}]`
   );
   const sys =
     "Ты — дружелюбный ассистент по поиску недвижимости в России. Отвечай ТОЛЬКО по-русски, " +
@@ -338,7 +338,7 @@ module.exports = async function handler(req, res) {
     let parsedBy = "regex";
     try {
       const llmFilters = await parseNLWithLLM(message);
-      if (llmFilters) {
+      if (llmFilters && Object.keys(llmFilters).length > 0) {
         // regex как страховка: добавляем поля, которые LLM не заполнил
         filters = llmFilters;
         parsedBy = "llm";
@@ -346,10 +346,15 @@ module.exports = async function handler(req, res) {
     } catch {}
     const regexFilters = parseNaturalLanguage(message);
     filters = { ...regexFilters, ...filters };
-    filters.city = filters.city || city;
-    filters.city = CITY_DB[filters.city] ? filters.city : "novosibirsk"; // нормализуем slug
+    const requestedCity = String(filters.city || city || "novosibirsk").toLowerCase();
+    if (!CITY_DB[requestedCity]) {
+      return res.status(400).json({
+        error: `Город «${requestedCity}» пока не поддерживается. Доступно городов: ${Object.keys(CITY_DB).length}.`,
+      });
+    }
+    filters.city = requestedCity;
 
-    const key = "chat:" + JSON.stringify({ city, ...filters });
+    const key = "chat:" + JSON.stringify(filters);
     const hit = cacheGet(key);
     let items, sources, fetchedAt, cached = false;
     let relaxed = null;
@@ -358,8 +363,8 @@ module.exports = async function handler(req, res) {
     if (hit) {
       ({ items, sources, fetchedAt } = hit.data);
       hint = hit.data.hint || null;
+      relaxed = hit.data.relaxed || null;
       cached = true;
-      relaxed = null;
     } else {
       const { results, sources: src } = await fetchAllSources(filters.city);
       sources = src;
@@ -395,7 +400,7 @@ module.exports = async function handler(req, res) {
           if (cheapest) hint = { minPrice: cheapest.price, count: pool.length };
         }
       }
-      cacheSet(key, { data: { items, sources, fetchedAt, hint } });
+      cacheSet(key, { data: { items, sources, fetchedAt, hint, relaxed } });
     }
 
     let responseText = generateResponse(filters, items.length);
@@ -408,7 +413,7 @@ module.exports = async function handler(req, res) {
     if (hint && items.length === 0) {
       responseText =
         `В заданный бюджет ничего не нашлось. ` +
-        `Ближайшие подходящие варианты — от ${(hint.minPrice / 1e6).toFixed(1)} млн ₽: ` +
+        `Самые дешёвые варианты в этом городе — от ${(hint.minPrice / 1e6).toFixed(1)} млн ₽: ` +
         `можно увеличить бюджет или расширить район.`;
     }
 

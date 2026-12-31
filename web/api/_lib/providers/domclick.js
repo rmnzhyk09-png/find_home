@@ -90,10 +90,11 @@ function normalizeDomClick(o, cityLabel) {
   const area = num(oi.area);
   if (price <= 0 || area <= 0) return null;
 
-  const roomsRaw = Number(oi.rooms);
-  const rooms = Number.isFinite(roomsRaw) && roomsRaw >= 0 ? roomsRaw : 1;
-  const floor = num(oi.floor) || 1;
-  const totalFloors = num(o.house?.floors) || 10;
+  const roomsRaw = oi.rooms != null && oi.rooms !== "" ? Number(oi.rooms) : NaN;
+  const rooms = Number.isFinite(roomsRaw) && roomsRaw >= 0 ? roomsRaw : null;
+  // 0 = данных нет (не подставляем выдуманные этажность/этаж)
+  const floor = num(oi.floor) || 0;
+  const totalFloors = num(o.house?.floors) || 0;
 
   let addr = String(o.address?.displayName || "").replace(/\s+/g, " ").trim();
   if (cityLabel && !addr.toLowerCase().includes(cityLabel.toLowerCase())) {
@@ -123,7 +124,6 @@ function normalizeDomClick(o, cityLabel) {
     const t = num(sub.remoteness?.time);
     features.push(`метро: ${sub.name}${t > 0 ? ` (${t} мин)` : ""}`);
   }
-  if (!jk && !features.some((f) => f === "новостройка")) features.push("вторичная недвижимость");
 
   const photos = Array.isArray(o.photos) ? o.photos : [];
   const images = photos
@@ -132,9 +132,17 @@ function normalizeDomClick(o, cityLabel) {
     .slice(0, 6)
     .map((u) => (u.startsWith("http") ? u : `https://img.dmclk.ru/c960x640q80${u.startsWith("/") ? "" : "/"}${u}`));
 
+  const roomsLabel =
+    rooms == null ? "Квартира" : rooms === 0 ? "Студия" : `${rooms}-комн. квартира`;
+  const floorLabel =
+    floor > 0 && totalFloors > 0
+      ? `, ${floor}/${totalFloors} эт.`
+      : floor > 0
+        ? `, ${floor} эт.`
+        : "";
   const description =
     String(o.description || "").replace(/\s+/g, " ").trim().slice(0, 400) ||
-    `${rooms === 0 ? "Студия" : rooms + "-комн. квартира"}, ${area} м², ${floor}/${totalFloors} эт.${jk ? `, ЖК «${jk}»` : ""}`;
+    `${roomsLabel}, ${area} м²${floorLabel}${jk ? `, ЖК «${jk}»` : ""}`;
 
   const id = o.id != null ? String(o.id) : "";
   const url = o.path || (id ? `https://domclick.ru/card/sale__flat__${id}` : "https://domclick.ru/");

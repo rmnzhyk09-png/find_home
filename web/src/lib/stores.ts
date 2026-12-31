@@ -87,8 +87,6 @@ export const useHistoryStore = create<HistoryState>()(
 
 interface UIState extends AppState {
   setViewMode: (mode: ViewMode) => void;
-  toggleSidebar: () => void;
-  setSidebarOpen: (open: boolean) => void;
   setTheme: (theme: 'light' | 'dark' | 'system') => void;
 }
 
@@ -96,11 +94,8 @@ export const useUIStore = create<UIState>()(
   persist(
     (set) => ({
       viewMode: 'chat',
-      sidebarOpen: false,
       theme: 'system',
       setViewMode: (mode) => set({ viewMode: mode }),
-      toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-      setSidebarOpen: (open) => set({ sidebarOpen: open }),
       setTheme: (theme) => set({ theme }),
     }),
     {

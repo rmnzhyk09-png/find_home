@@ -4,17 +4,16 @@ import { Grid, List, X, ShieldCheck, TrendingDown } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { ApartmentCard, ApartmentSkeleton } from '@/components/apartment/ApartmentCard';
 import { cn, formatPrice, pluralVariants } from '@/lib/utils';
-import type { Apartment, SearchFilters } from '@/types';
+import type { Apartment } from '@/types';
 
 type ViewMode = 'grid' | 'list';
-type SortMode = 'relevance' | 'price_asc' | 'price_desc' | 'ppm_asc' | 'area_asc' | 'area_desc' | 'newest';
+type SortMode = 'default' | 'price_asc' | 'price_desc' | 'ppm_asc' | 'area_asc' | 'area_desc' | 'newest';
 
 const PAGE_SIZE = 12;
 
 interface ResultsGridProps {
   apartments: Apartment[];
   isLoading: boolean;
-  filters: SearchFilters;
   onOpenModal: (apartment: Apartment) => void;
   onToggleFavorite: (apartment: Apartment) => void;
   isFavorite: (url: string) => boolean;
@@ -49,7 +48,6 @@ function pageNumbers(current: number, total: number): (number | '…')[] {
 export function ResultsGrid({
   apartments,
   isLoading,
-  filters,
   onOpenModal,
   onToggleFavorite,
   isFavorite,
@@ -58,7 +56,7 @@ export function ResultsGrid({
   hasActiveFilters,
   onResetFilters,
 }: ResultsGridProps) {
-  const [sortBy, setSortBy] = useState<SortMode>('relevance');
+  const [sortBy, setSortBy] = useState<SortMode>('default');
   const [sourceFilter, setSourceFilter] = useState<string>('all');
   const [page, setPage] = useState(1);
 
@@ -139,7 +137,6 @@ export function ResultsGrid({
       <EmptyState
         hasFilters={hasActiveFilters}
         onReset={onResetFilters}
-        filters={filters}
       />
     );
   }
@@ -196,7 +193,7 @@ export function ResultsGrid({
               className="h-9 px-3 py-1.5 text-sm rounded-lg border border-input bg-background focus-visible:ring-2 focus-visible:ring-primary"
               aria-label="Сортировка"
             >
-              <option value="relevance">По релевантности</option>
+              <option value="default">По умолчанию (порядок источников)</option>
               <option value="price_asc">Цена ↑</option>
               <option value="price_desc">Цена ↓</option>
               <option value="ppm_asc">Цена за м² ↑</option>
@@ -311,12 +308,12 @@ export function ResultsGrid({
   );
 }
 
-function EmptyState({ hasFilters, onReset, filters }: { hasFilters: boolean; onReset: () => void; filters: SearchFilters }) {
-  const suggestions = [
-    'Попробуй увеличить бюджет',
-    'Убери фильтр по районам',
-    'Расширь диапазон площадей',
-    'Выбери "Любое" кол-во комнат',
+function EmptyState({ hasFilters, onReset }: { hasFilters: boolean; onReset: () => void }) {
+  const hints = [
+    'Попробуйте увеличить бюджет',
+    'Уберите фильтр по району',
+    'Расширьте диапазон площадей',
+    'Выберите «Любое» количество комнат',
   ];
 
   return (
@@ -331,27 +328,26 @@ function EmptyState({ hasFilters, onReset, filters }: { hasFilters: boolean; onR
         </svg>
       </div>
       <h3 className="text-xl font-semibold mb-2">Ничего не найдено</h3>
-      <p className="text-muted-foreground mb-6 max-w-sm">
-        {hasFilters
-          ? 'Попробуй изменить параметры поиска:'
-          : 'К сожалению, по твоему запросу нет объявлений прямо сейчас.'
-        }
-      </p>
-
-      {hasFilters && (
-        <div className="flex flex-wrap justify-center gap-2 mb-4">
-          {suggestions.map((s, i) => (
-            <Button key={i} variant="outline" size="sm" onClick={onReset}>
-              {s}
-            </Button>
-          ))}
-        </div>
+      {hasFilters ? (
+        <>
+          <p className="text-muted-foreground mb-3 max-w-sm">
+            Попробуйте изменить параметры поиска:
+          </p>
+          <ul className="text-sm text-muted-foreground mb-6 space-y-1">
+            {hints.map((h) => (
+              <li key={h}>{h}</li>
+            ))}
+          </ul>
+          <Button onClick={onReset} className="w-full sm:w-auto">
+            <X className="h-4 w-4 mr-2" />
+            Сбросить все фильтры
+          </Button>
+        </>
+      ) : (
+        <p className="text-muted-foreground max-w-sm">
+          По этому городу объявлений сейчас нет — выберите другой город в фильтрах или измените запрос в чате.
+        </p>
       )}
-
-      <Button onClick={onReset} className="w-full sm:w-auto">
-        <X className="h-4 w-4 mr-2" />
-        {hasFilters ? 'Сбросить все фильтры' : 'Попробовать другой запрос'}
-      </Button>
     </motion.div>
   );
 }

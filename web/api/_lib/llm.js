@@ -49,8 +49,8 @@ async function chatComplete(messages, { maxTokens = 900, temperature = 0.4, mode
         headers: {
           Authorization: `Bearer ${key}`,
           "Content-Type": "application/json",
-          "HTTP-Referer": "https://ai-zastroichik.vercel.app",
-          "X-Title": "AI Zastroichik",
+          "HTTP-Referer": "https://findhome-zeta.vercel.app",
+          "X-Title": "find_home",
         },
         body: JSON.stringify({
           model,
